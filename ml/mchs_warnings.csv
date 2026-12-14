@@ -1,24 +1,32 @@
 date_from,date_to,region,dates_note,source_url
 2023-01-12,2023-01-14,national,year inferred from article id,https://24.kg/english/255332_Emergencies_Ministry_warns_of_snowfall_and_avalanches_on_passes
+2023-02-09,2023-02-11,national,year from weekday in article (10 Feb = Friday),https://kaktus.media/doc/475228_shtormovoe_predyprejdenie:_snegopad_v_gorah_lavinoopasno._prognoz_pogody_po_kyrgyzstany.html
 2023-04-29,2023-04-29,national,,https://24.kg/english/264538_Weather_alert_Snow_avalanches_possible_in_mountainous_areas/amp
 2023-12-28,2023-12-30,national,,https://24.kg/english/283308_Snow_avalanches_expected_on_roads_of_Kyrgyzstan/amp/
 2024-01-11,2024-01-12,national,,https://24.kg/english/283986_Weather_alert_Avalanches_possible_in_mountainous_areas/amp/
+2024-01-13,2024-01-15,national,year inferred from article id,https://kaktus.media/doc/493890_vnimanie_v_blijayshie_dni_v_gornyh_rayonah_kyrgyzstana_ojidaetsia_shod_snejnyh_lavin.html
 2024-02-10,2024-02-12,national,year inferred from article id,https://24.kg/english/286373_Snow_avalanches_expected_in_mountainous_areas_of_Kyrgyzstan
 2024-02-21,2024-02-22,national,,https://24.kg/english/287292_Weather_alert_Snow_avalanches_expected_on_roads_of_Kyrgyzstan/amp/
 2024-03-11,2024-03-13,national,,https://24.kg/english/288675_Emergencies_Ministry_warns_of_avalanches_on_roads_of_Kyrgyzstan/amp/
+2024-03-14,2024-03-16,national,year inferred from article id,https://kaktus.media/doc/497441_v_mchs_obratilis_k_voditeliam_vyezjaushim_na_respyblikanskie_trassy.html
 2024-03-25,2024-03-28,national,,https://24.kg/english/289769_Avalanches_expected_on_roads_of_Kyrgyzstan/amp/
 2024-04-27,2024-04-29,national,,https://24.kg/english/292801__Weather_alert_Avalanches_and_ice_expected_on_roads_of_Kyrgyzstan/amp/
 2024-11-06,2024-11-07,national,end date approximate,https://24.kg/english/310479_Avalanches_possible_in_mountainous_areas_of_Bishkek-Osh_highway/amp
 2024-11-15,2024-11-16,national,,https://24.kg/english/311257_Avalanches_expected_on_mountain_roads_in_Kyrgyzstan
+2025-01-30,2025-02-01,national,,https://economist.kg/society/2025/01/29/shtormovoie-priedupriezhdieniie-ozhidaietsia-skhod-sniezhnykh-lavin/
+2025-03-19,2025-03-23,national,year inferred from article id,https://kaktus.media/doc/520052_vnimanie_mchs_rasprostranilo_shtormovoe_predyprejdenie.html
 2025-03-24,2025-03-26,national,,https://24.kg/english/323695_Weather_alert_Avalanche_risk_in_mountainous_areas_of_Kyrgyzstan/amp
 2025-04-22,2025-04-24,issyk-kul,Karakol-Enilchek road,https://24.kg/proisshestvija/326764_nadoroge_karakol_enilchek_ojidayutsya_shod_lavin_isnejnyie_zanosyi/
 2025-11-05,2025-11-07,national,Kyrgyzhydromet,https://kyrgyzstan-tourism.com/news/avalanches-snowdrifts-and-black-ice-are-forecasted-in-the-mountains-of-kyrgyzstan/
 2025-12-13,2025-12-15,national,Kyrgyzhydromet,https://24.kg/obschestvo/354530_kyirgyizgidromet_s13po15dekabrya_vgornyih_rayonah_ojidaetsya_shod_lavin/
 2025-12-20,2025-12-22,national,year inferred from article id,https://24.kg/english/355259_Avalanche_risk_expected_in_mountainous_areas_of_Kyrgyzstan
 2026-01-15,2026-01-18,national,year inferred from article id,https://24.kg/english/357937_Weather_alert_Avalanches_expected_in_mountainous_areas
+2026-01-19,2026-01-21,national,year inferred from article id,https://kaktus.media/doc/538862_shtormovoe_predyprejdenie:_na_gornyh_dorogah_kyrgyzstana_ojidautsia_laviny_i_zanosy.html
 2026-01-27,2026-01-29,national,,https://24.kg/english/359462_Avalanches_expected_on_mountain_passes_in_Kyrgyzstan/amp
 2026-01-29,2026-01-31,national,year inferred from article id,https://24.kg/english/359736_Avalanches_expected_in_mountainous_areas_of_Kyrgyzstan
+2026-01-31,2026-02-02,national,,https://economist.kg/transport/2026/01/30/lavinnaia-opasnost-na-ala-bielie-i-chon-ashuu-priedupriezhdieniie-mchs/
 2026-02-02,2026-02-04,national,year inferred from article id,https://24.kg/english/360245_Weather_alert_issued_in_Kyrgyzstan
+2026-02-05,2026-02-07,national,,https://economist.kg/transport/2026/02/04/skhod-lavin-vozmozhien-na-riadie-dorogh-kr-s-5-po-7-fievralia-spisok-opasnykh-uchastkov/
 2026-02-07,2026-02-09,national,,https://24.kg/english/361033_Avalanches_and_snow_drifts_expected_in_mountain_areas_of_Kyrgyzstan/amp
 2026-02-11,2026-02-13,national,year inferred from article id,https://24.kg/english/361513__Avalanches_expected_in_mountainous_areas_of_Kyrgyzstan
 2026-03-18,2026-03-23,national,year inferred from article id,https://24.kg/english/366411_Avalanches_and_icy_roads_Emergencies_Ministry_of_Kyrgyzstan_issues_warning__

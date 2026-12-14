@@ -1,16 +1,21 @@
-"""Step 3. Train the avalanche-danger model and measure quality.
+"""Step 3. Train the avalanche-danger model and measure quality honestly.
 
-- Time split: train on seasons 2022/23–2024/25, test on season 2025/26
-  (the model never sees the test season while training — honest check).
-- Baseline: a simple rule "new snow in 72 h >= X cm" (X tuned on train).
-  The model must beat it, otherwise ML adds nothing.
-- Metrics: ROC-AUC, PR-AUC, precision, recall, F1, and event recall
-  (share of MChS warning periods where the model raised the alarm at least once).
-- The final model is retrained on all labelled data and saved to ml/model.pkl.
+How we check quality: leave-one-season-out cross-validation.
+For each winter season: train on the other seasons, predict this one.
+So every number below is measured on a season the model did NOT see.
 
-Run:  python ml/03_train.py
+We compare several candidates and keep the best one:
+  - the simple rule "a lot of snow in the 5-day window" (baseline),
+  - logistic regression and gradient boosting on different feature sets.
+
+Alarm threshold: chosen on the out-of-season predictions to favour recall
+(missing a dangerous day is worse than an extra warning) — F2 score.
+
+Run:  python 03_train.py
+Output: model.pkl, metrics.json, report/*.png
 """
 import json
+import warnings as _w
 
 import joblib
 import matplotlib
@@ -18,178 +23,191 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from sklearn.inspection import permutation_importance
-from sklearn.metrics import (average_precision_score, f1_score, precision_score,
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import (average_precision_score, fbeta_score, precision_score,
                              recall_score, roc_auc_score)
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
-from config import (DATASET_CSV, METRICS_PATH, MODEL_PATH, REPORT_DIR,
-                    TEST_FROM, TEST_TO, WARNINGS_CSV)
-from features import FEATURES
+from config import DATASET_CSV, METRICS_PATH, MODEL_PATH, REPORT_DIR, WARNINGS_CSV
+from features import ALL_FEATURES
 
-THRESHOLD = 0.5   # probability above which we call the day "dangerous"
+_w.filterwarnings("ignore")
 
-
-def make_model():
-    """LightGBM if installed, otherwise the equivalent from scikit-learn."""
-    try:
-        from lightgbm import LGBMClassifier
-        return LGBMClassifier(n_estimators=300, learning_rate=0.05, num_leaves=15,
-                              min_child_samples=20, class_weight="balanced",
-                              reg_lambda=1.0, verbose=-1), "LightGBM"
-    except ImportError:
-        from sklearn.ensemble import HistGradientBoostingClassifier
-        return HistGradientBoostingClassifier(max_iter=300, learning_rate=0.05,
-                                              max_leaf_nodes=15, min_samples_leaf=20,
-                                              l2_regularization=1.0,
-                                              class_weight="balanced",
-                                              random_state=42), "HistGradientBoosting (sklearn)"
+FEATURE_SETS = {
+    "snow": ["snow_win5", "snowfall_win5"],
+    "snow+timing": ["snow_past72", "snow_next48", "snowfall_win5", "precip_win5"],
+    "all": ALL_FEATURES,
+}
+INCREASING = {"snow_past72", "snow_next48", "snow_win5", "snowfall_win5",
+              "precip_win5", "depth_chg3", "gust_win5"}   # more of it = more danger
 
 
-def scores(y, pred, prob=None):
-    out = {
-        "precision": round(precision_score(y, pred, zero_division=0), 3),
-        "recall": round(recall_score(y, pred, zero_division=0), 3),
-        "f1": round(f1_score(y, pred, zero_division=0), 3),
-    }
-    if prob is not None and len(set(y)) > 1:
-        out["roc_auc"] = round(roc_auc_score(y, prob), 3)
-        out["pr_auc"] = round(average_precision_score(y, prob), 3)
-    return out
+def logreg(feats):
+    return make_pipeline(StandardScaler(),
+                         LogisticRegression(C=0.1, class_weight="balanced", max_iter=3000))
 
 
-def event_recall(df, pred_col, warnings):
-    """Share of warning periods (in df's date range) with at least one alarm."""
+def boosting(feats):
+    return HistGradientBoostingClassifier(
+        max_iter=120, learning_rate=0.05, max_depth=2, min_samples_leaf=30,
+        l2_regularization=2.0, class_weight="balanced", random_state=42,
+        monotonic_cst=[1 if f in INCREASING else 0 for f in feats])
+
+
+CANDIDATES = {f"{m} [{s}]": (fn, feats)
+              for s, feats in FEATURE_SETS.items()
+              for m, fn in [("LogisticRegression", logreg), ("GradientBoosting", boosting)]}
+
+
+def event_recall(df, alarm_col, warnings):
+    """Share of MChS warning periods with at least one alarm day (any point)."""
+    daily = df.groupby("date")[alarm_col].max()
     caught = total = 0
-    lo, hi = df["date"].min(), df["date"].max()
     for _, w in warnings.iterrows():
-        if w["date_to"] < lo or w["date_from"] > hi:
-            continue
-        total += 1
-        window = df[(df["date"] >= w["date_from"]) & (df["date"] <= w["date_to"])]
-        caught += int(window[pred_col].max() == 1) if len(window) else 0
+        days = daily[(daily.index >= w["date_from"]) & (daily.index <= w["date_to"])]
+        if len(days):
+            total += 1
+            caught += int(days.max() == 1)
     return round(caught / total, 3) if total else None, total
+
+
+def pick_threshold(y, score, beta=2):
+    """beta=2: favours recall (used for the 'medium' warning),
+    beta=1: balanced (used for 'high')."""
+    grid = np.unique(np.quantile(score, np.linspace(0.5, 0.99, 50)))
+    f = [fbeta_score(y, score >= t, beta=beta, zero_division=0) for t in grid]
+    return float(grid[int(np.argmax(f))])
 
 
 data = pd.read_csv(DATASET_CSV, parse_dates=["date"])
 warnings = pd.read_csv(WARNINGS_CSV, parse_dates=["date_from", "date_to"])
+seasons = sorted(s for s in data["season"].unique() if data.loc[data["season"] == s, "label"].sum() > 0)
+print(f"Rows: {len(data)}, dangerous: {data['label'].sum()}, seasons: {seasons}")
 
-train = data[data["date"] < TEST_FROM]
-test = data[(data["date"] >= TEST_FROM) & (data["date"] <= TEST_TO)].copy()
-print(f"Train: {len(train)} rows, {train['label'].sum()} dangerous")
-print(f"Test:  {len(test)} rows, {test['label'].sum()} dangerous (season 2025/26)")
+# --- Out-of-season predictions for every candidate --------------------------
+oof = pd.DataFrame(index=data.index)
+fold_auc = {}
+for name, (make, feats) in CANDIDATES.items():
+    oof[name] = np.nan
+    for s in seasons:
+        tr, te = data[data["season"] != s], data[data["season"] == s]
+        m = make(feats).fit(tr[feats], tr["label"])
+        oof.loc[te.index, name] = m.predict_proba(te[feats])[:, 1]
+    fold_auc[name] = [roc_auc_score(data.loc[data["season"] == s, "label"],
+                                    oof.loc[data["season"] == s, name]) for s in seasons]
+oof["Rule: snow in 5-day window"] = data["snow_win5"]
+fold_auc["Rule: snow in 5-day window"] = [
+    roc_auc_score(data.loc[data["season"] == s, "label"], data.loc[data["season"] == s, "snow_win5"])
+    for s in seasons]
 
-# --- Baseline rule, threshold tuned on train only --------------------------
-best_t, best_f1 = 0, -1
-for t in range(1, 61):
-    f1 = f1_score(train["label"], (train["snow_72h"] >= t).astype(int), zero_division=0)
-    if f1 > best_f1:
-        best_t, best_f1 = t, f1
-test["rule_pred"] = (test["snow_72h"] >= best_t).astype(int)
+# --- Metrics for every candidate ---------------------------------------------
+table = {}
+mask = data["season"].isin(seasons)
+for name in oof.columns:
+    y, sc = data.loc[mask, "label"], oof.loc[mask, name]
+    thr = pick_threshold(y, sc)
+    tmp = data.loc[mask, ["date"]].copy()
+    tmp["alarm"] = (sc >= thr).astype(int)
+    ev, n_ev = event_recall(tmp, "alarm", warnings)
+    table[name] = {
+        "roc_auc_mean": round(float(np.mean(fold_auc[name])), 3),
+        "roc_auc_per_season": [round(a, 2) for a in fold_auc[name]],
+        "pr_auc": round(average_precision_score(y, sc), 3),
+        "precision": round(precision_score(y, sc >= thr, zero_division=0), 3),
+        "recall": round(recall_score(y, sc >= thr, zero_division=0), 3),
+        "event_recall": ev, "alarm_share_of_days": round(float((sc >= thr).mean()), 3),
+        "threshold": round(thr, 3),
+    }
 
-# --- Alarm threshold: tuned on the last training season (out-of-time) -----
-VAL_FROM = "2024-07-01"
-fit_part, val_part = train[train["date"] < VAL_FROM], train[train["date"] >= VAL_FROM]
-if fit_part["label"].nunique() > 1 and val_part["label"].sum() > 0:
-    tmp, _ = make_model()
-    tmp.fit(fit_part[FEATURES], fit_part["label"])
-    val_prob = tmp.predict_proba(val_part[FEATURES])[:, 1]
-    grid = np.arange(0.2, 0.81, 0.05)
-    f1s = [f1_score(val_part["label"], (val_prob >= t).astype(int), zero_division=0) for t in grid]
-    THRESHOLD = round(float(grid[int(np.argmax(f1s))]), 2)
-print(f"Alarm threshold: {THRESHOLD}")
-
-# --- Model ----------------------------------------------------------------
-model, model_name = make_model()
-model.fit(train[FEATURES], train["label"])
-test["prob"] = model.predict_proba(test[FEATURES])[:, 1]
-test["model_pred"] = (test["prob"] >= THRESHOLD).astype(int)
-
-# Daily alarm for the whole country = any point raised it (matches national warnings)
-daily = test.groupby("date").agg(label=("label", "max"),
-                                 model_pred=("model_pred", "max"),
-                                 rule_pred=("rule_pred", "max")).reset_index()
-ev_model, n_events = event_recall(daily, "model_pred", warnings)
-ev_rule, _ = event_recall(daily, "rule_pred", warnings)
+rule_name = "Rule: snow in 5-day window"
+models_only = {k: v for k, v in table.items() if k != rule_name}
+best = max(models_only, key=lambda k: (models_only[k]["roc_auc_mean"], -len(CANDIDATES[k][1])))
+best_make, best_feats = CANDIDATES[best]
 
 metrics = {
-    "model_type": model_name,
-    "train_rows": int(len(train)), "test_rows": int(len(test)),
-    "train_dangerous_days": int(train["label"].sum()),
-    "test_dangerous_days": int(test["label"].sum()),
-    "test_warning_periods": n_events,
-    "baseline_rule": f"snow_72h >= {best_t} cm",
-    "alarm_threshold": THRESHOLD,
-    "model": {**scores(test["label"], test["model_pred"], test["prob"]), "event_recall": ev_model},
-    "baseline": {**scores(test["label"], test["rule_pred"], test["snow_72h"]), "event_recall": ev_rule},
+    "rows": int(len(data)), "dangerous_rows": int(data["label"].sum()),
+    "seasons_checked": [int(s) for s in seasons],
+    "validation": "leave-one-season-out (each season predicted by a model that never saw it)",
+    "base_rate": round(float(data["label"].mean()), 3),
+    "chosen_model": best, "features": best_feats,
+    "model": table[best], "baseline_rule": table[rule_name],
+    "all_candidates": table,
 }
+_, metrics["warning_periods"] = event_recall(data.assign(alarm=0), "alarm", warnings)
+print(json.dumps({k: metrics[k] for k in ["chosen_model", "model", "baseline_rule"]},
+                 indent=2, ensure_ascii=False))
+print("\nAll candidates (mean ROC-AUC over seasons):")
+for k, v in sorted(table.items(), key=lambda kv: -kv[1]["roc_auc_mean"]):
+    print(f"  {v['roc_auc_mean']:.3f}  {k}")
 
-# --- Which features matter (permutation importance on the test season) -----
-imp = permutation_importance(model, test[FEATURES], test["label"], scoring="roc_auc",
-                             n_repeats=10, random_state=42) if test["label"].nunique() > 1 else None
-if imp is not None:
-    importance = (pd.Series(imp.importances_mean, index=FEATURES)
-                  .sort_values(ascending=False).round(4))
-    metrics["feature_importance"] = importance.to_dict()
+# --- Final model on all data -------------------------------------------------
+final = best_make(best_feats).fit(data[best_feats], data["label"])
+thr = table[best]["threshold"]                                   # medium: recall-focused
+thr_high = max(thr, pick_threshold(data.loc[mask, "label"], oof.loc[mask, best], beta=1))
+metrics["threshold_medium"], metrics["threshold_high"] = round(thr, 3), round(thr_high, 3)
 
-print(json.dumps(metrics, indent=2, ensure_ascii=False))
+# What drives the prediction: change in probability when a feature is set to median
+med = data[best_feats].median()
+base_p = final.predict_proba(data[best_feats])[:, 1]
+influence = {}
+for f in best_feats:
+    x = data[best_feats].copy()
+    x[f] = med[f]
+    influence[f] = float(np.mean(np.abs(base_p - final.predict_proba(x)[:, 1])))
+influence = dict(sorted(influence.items(), key=lambda kv: -kv[1]))
+metrics["feature_influence"] = {k: round(v, 4) for k, v in influence.items()}
 METRICS_PATH.write_text(json.dumps(metrics, indent=2, ensure_ascii=False))
 
-# --- Charts for the pitch ---------------------------------------------------
-REPORT_DIR.mkdir(exist_ok=True)
+joblib.dump({
+    "model": final, "model_type": best, "features": best_feats,
+    "medians": med.to_dict(), "threshold": thr, "threshold_high": thr_high,
+    "trained_until": str(data["date"].max().date()),
+}, MODEL_PATH)
 
-# 1) Model vs rule
-names = ["precision", "recall", "f1", "event_recall"]
-m = [metrics["model"].get(k) or 0 for k in names]
-b = [metrics["baseline"].get(k) or 0 for k in names]
+# --- Charts for the pitch ----------------------------------------------------
+REPORT_DIR.mkdir(exist_ok=True)
+GREY, GREEN, BLUE, RED = "#B3B3B3", "#1D9E75", "#185FA5", "#F09595"
+
+names = ["roc_auc_mean", "pr_auc", "recall", "event_recall"]
+labels = ["ROC-AUC", "PR-AUC", "Recall", "Event recall"]
+m = [table[best][k] or 0 for k in names]
+b = [table[rule_name][k] or 0 for k in names]
 x = np.arange(len(names))
 fig, ax = plt.subplots(figsize=(7, 4))
-ax.bar(x - 0.2, b, 0.4, label=f"Rule ({metrics['baseline_rule']})", color="#B3B3B3")
-ax.bar(x + 0.2, m, 0.4, label="ML model", color="#1D9E75")
-ax.set_xticks(x, ["Precision", "Recall", "F1", "Event recall"])
+ax.bar(x - 0.2, b, 0.4, label="Simple rule (snow)", color=GREY)
+ax.bar(x + 0.2, m, 0.4, label=f"ML: {best}", color=GREEN)
+ax.set_xticks(x, labels)
 ax.set_ylim(0, 1)
-ax.set_title("Season 2025/26 (unseen during training)")
-ax.legend(frameon=False)
+ax.set_title("Quality on unseen seasons (leave-one-season-out)")
+ax.legend(frameon=False, fontsize=8)
 ax.spines[["top", "right"]].set_visible(False)
 fig.tight_layout()
 fig.savefig(REPORT_DIR / "model_vs_rule.png", dpi=150)
 
-# 2) Feature importance
-if imp is not None:
-    top = importance.head(8)[::-1]
-    fig, ax = plt.subplots(figsize=(7, 4))
-    ax.barh(top.index, top.values, color="#1D9E75")
-    ax.set_title("What drives avalanche danger (permutation importance)")
-    ax.spines[["top", "right"]].set_visible(False)
-    fig.tight_layout()
-    fig.savefig(REPORT_DIR / "feature_importance.png", dpi=150)
+fig, ax = plt.subplots(figsize=(7, 3.5))
+items = list(influence.items())[::-1]
+ax.barh([k for k, _ in items], [v for _, v in items], color=GREEN)
+ax.set_title("What drives the danger forecast")
+ax.spines[["top", "right"]].set_visible(False)
+fig.tight_layout()
+fig.savefig(REPORT_DIR / "feature_importance.png", dpi=150)
 
-# 3) Season timeline for Ala-Archa: model probability vs MChS warnings
-aa = test[test["point"] == "ala_archa"].sort_values("date")
-if len(aa):
-    fig, ax = plt.subplots(figsize=(10, 3.5))
-    for _, w in warnings.iterrows():
-        if w["date_to"] >= aa["date"].min() and w["date_from"] <= aa["date"].max():
-            ax.axvspan(w["date_from"], w["date_to"] + pd.Timedelta(days=1),
-                       color="#F09595", alpha=0.4, lw=0)
-    ax.plot(aa["date"], aa["prob"], color="#185FA5", lw=1.5, label="Model danger probability")
-    ax.axhline(THRESHOLD, color="#5E5E5E", ls="--", lw=1)
-    ax.set_ylim(0, 1)
-    ax.set_title("Ala-Archa, season 2025/26 — red = MChS avalanche warnings")
-    ax.legend(frameon=False, loc="upper left")
-    ax.spines[["top", "right"]].set_visible(False)
-    fig.tight_layout()
-    fig.savefig(REPORT_DIR / "season_timeline_ala_archa.png", dpi=150)
+last = max(seasons)
+pt = data.loc[data["season"] == last, "point"].iloc[0]
+sl = data[(data["season"] == last) & (data["point"] == pt)].sort_values("date")
+fig, ax = plt.subplots(figsize=(10, 3.5))
+for _, w in warnings.iterrows():
+    if w["date_to"] >= sl["date"].min() and w["date_from"] <= sl["date"].max():
+        ax.axvspan(w["date_from"], w["date_to"] + pd.Timedelta(days=1), color=RED, alpha=0.4, lw=0)
+ax.plot(sl["date"], oof.loc[sl.index, best], color=BLUE, lw=1.5, label="Model danger (season unseen in training)")
+ax.axhline(thr, color="#5E5E5E", ls="--", lw=1, label="Alarm threshold")
+ax.set_ylim(0, 1)
+ax.set_title(f"{pt}, season {last}/{str(last + 1)[-2:]} — red = MChS avalanche warnings")
+ax.legend(frameon=False, loc="upper left", fontsize=8)
+ax.spines[["top", "right"]].set_visible(False)
+fig.tight_layout()
+fig.savefig(REPORT_DIR / "season_timeline.png", dpi=150)
 
-# --- Final model on all labelled data, saved for the backend ---------------
-labelled = data[data["date"] <= TEST_TO]
-final, _ = make_model()
-final.fit(labelled[FEATURES], labelled["label"])
-joblib.dump({
-    "model": final,
-    "model_type": model_name,
-    "features": FEATURES,
-    "medians": labelled[FEATURES].median().to_dict(),   # used for explanations
-    "threshold": THRESHOLD,
-    "trained_until": str(labelled["date"].max().date()),
-}, MODEL_PATH)
-print(f"\nSaved model to {MODEL_PATH}, charts to {REPORT_DIR}/")
+print(f"\nSaved model ({best}) to {MODEL_PATH}, charts to {REPORT_DIR}/")

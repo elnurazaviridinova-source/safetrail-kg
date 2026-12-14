@@ -1,0 +1,155 @@
+{
+  "rows": 2920,
+  "dangerous_rows": 380,
+  "seasons_checked": [
+    2023,
+    2024,
+    2025
+  ],
+  "validation": "leave-one-season-out (each season predicted by a model that never saw it)",
+  "base_rate": 0.13,
+  "chosen_model": "LogisticRegression [snow+timing]",
+  "features": [
+    "snow_past72",
+    "snow_next48",
+    "snowfall_win5",
+    "precip_win5"
+  ],
+  "model": {
+    "roc_auc_mean": 0.648,
+    "roc_auc_per_season": [
+      0.67,
+      0.66,
+      0.62
+    ],
+    "pr_auc": 0.195,
+    "precision": 0.169,
+    "recall": 0.637,
+    "event_recall": 0.903,
+    "alarm_share_of_days": 0.49,
+    "threshold": 0.471
+  },
+  "baseline_rule": {
+    "roc_auc_mean": 0.637,
+    "roc_auc_per_season": [
+      0.65,
+      0.65,
+      0.61
+    ],
+    "pr_auc": 0.193,
+    "precision": 0.172,
+    "recall": 0.661,
+    "event_recall": 0.968,
+    "alarm_share_of_days": 0.5,
+    "threshold": 3.8
+  },
+  "all_candidates": {
+    "LogisticRegression [snow]": {
+      "roc_auc_mean": 0.641,
+      "roc_auc_per_season": [
+        0.66,
+        0.65,
+        0.62
+      ],
+      "pr_auc": 0.184,
+      "precision": 0.163,
+      "recall": 0.626,
+      "event_recall": 0.903,
+      "alarm_share_of_days": 0.5,
+      "threshold": 0.461
+    },
+    "GradientBoosting [snow]": {
+      "roc_auc_mean": 0.631,
+      "roc_auc_per_season": [
+        0.65,
+        0.63,
+        0.61
+      ],
+      "pr_auc": 0.173,
+      "precision": 0.152,
+      "recall": 0.637,
+      "event_recall": 0.903,
+      "alarm_share_of_days": 0.546,
+      "threshold": 0.536
+    },
+    "LogisticRegression [snow+timing]": {
+      "roc_auc_mean": 0.648,
+      "roc_auc_per_season": [
+        0.67,
+        0.66,
+        0.62
+      ],
+      "pr_auc": 0.195,
+      "precision": 0.169,
+      "recall": 0.637,
+      "event_recall": 0.903,
+      "alarm_share_of_days": 0.49,
+      "threshold": 0.471
+    },
+    "GradientBoosting [snow+timing]": {
+      "roc_auc_mean": 0.632,
+      "roc_auc_per_season": [
+        0.68,
+        0.6,
+        0.62
+      ],
+      "pr_auc": 0.185,
+      "precision": 0.163,
+      "recall": 0.637,
+      "event_recall": 0.935,
+      "alarm_share_of_days": 0.51,
+      "threshold": 0.513
+    },
+    "LogisticRegression [all]": {
+      "roc_auc_mean": 0.647,
+      "roc_auc_per_season": [
+        0.63,
+        0.68,
+        0.62
+      ],
+      "pr_auc": 0.197,
+      "precision": 0.172,
+      "recall": 0.661,
+      "event_recall": 1.0,
+      "alarm_share_of_days": 0.5,
+      "threshold": 0.473
+    },
+    "GradientBoosting [all]": {
+      "roc_auc_mean": 0.615,
+      "roc_auc_per_season": [
+        0.67,
+        0.59,
+        0.59
+      ],
+      "pr_auc": 0.177,
+      "precision": 0.154,
+      "recall": 0.595,
+      "event_recall": 0.935,
+      "alarm_share_of_days": 0.501,
+      "threshold": 0.482
+    },
+    "Rule: snow in 5-day window": {
+      "roc_auc_mean": 0.637,
+      "roc_auc_per_season": [
+        0.65,
+        0.65,
+        0.61
+      ],
+      "pr_auc": 0.193,
+      "precision": 0.172,
+      "recall": 0.661,
+      "event_recall": 0.968,
+      "alarm_share_of_days": 0.5,
+      "threshold": 3.8
+    }
+  },
+  "warning_periods": 31,
+  "threshold_medium": 0.471,
+  "threshold_high": 0.475,
+  "feature_influence": {
+    "snowfall_win5": 0.0983,
+    "precip_win5": 0.09,
+    "snow_past72": 0.0371,
+    "snow_next48": 0.0155
+  }
+}

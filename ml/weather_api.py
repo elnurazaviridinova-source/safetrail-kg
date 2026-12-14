@@ -44,6 +44,6 @@ def fetch(lat, lon, elevation, start=None, end=None, forecast=False) -> pd.DataF
     else:
         url = ARCHIVE_URL
         params.update({"start_date": start, "end_date": end})
-    r = requests.get(url, params=params, timeout=60)
+    r = requests.get(url, params=params, timeout=300)   # slow internet: wait up to 5 min
     r.raise_for_status()
     return _to_daily(r.json())
