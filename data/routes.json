@@ -1,0 +1,46 @@
+[
+  {
+    "id": "ala-archa-ak-sai",
+    "name": "Ala-Archa → Ak-Sai waterfall",
+    "gorge": "Ala-Archa",
+    "start": [
+      42.5637,
+      74.4835
+    ],
+    "note": "Coordinates approximate — replace with OSM track",
+    "point": "ala_archa"
+  },
+  {
+    "id": "ala-archa-alpinist",
+    "name": "Ala-Archa → Alpinist camp (Ratsek hut)",
+    "gorge": "Ala-Archa",
+    "start": [
+      42.5637,
+      74.4835
+    ],
+    "note": "Coordinates approximate — replace with OSM track",
+    "point": "ala_archa"
+  },
+  {
+    "id": "alamedin",
+    "name": "Alamedin gorge trail",
+    "gorge": "Alamedin",
+    "start": [
+      42.613,
+      74.655
+    ],
+    "note": "Coordinates approximate — replace with OSM track",
+    "point": "alamedin"
+  },
+  {
+    "id": "issyk-ata",
+    "name": "Issyk-Ata gorge trail",
+    "gorge": "Issyk-Ata",
+    "start": [
+      42.596,
+      75.0
+    ],
+    "note": "Coordinates approximate — replace with OSM track",
+    "point": "issyk_ata"
+  }
+]
