@@ -73,9 +73,16 @@
   .cpanel .step{font-weight:700;color:var(--green);margin-bottom:8px}
   .cpanel .tools{display:flex;gap:8px;margin-top:10px}
   .cpanel .tools button{flex:1;margin:0;padding:10px;font-size:13px}
+  .geo{position:relative;margin-top:6px}
+  .geo .row{gap:6px}.geo input{padding:10px 11px}
+  .geo .go{flex:none;width:auto;margin:0;padding:0 14px;font-size:14px}
+  .sugg{position:absolute;left:0;right:0;top:100%;z-index:20;background:#fff;border:1px solid var(--line);border-radius:12px;
+    box-shadow:0 10px 24px rgba(0,0,0,.12);margin-top:4px;overflow:hidden}
+  .sugg button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 12px;font-size:14px;cursor:pointer;color:var(--ink)}
+  .sugg button:last-child{border:0}.sugg small{color:var(--muted);display:block;font-size:12px}
   .pin{width:28px;height:28px;border-radius:50%;color:#fff;font-weight:800;display:grid;place-items:center;border:3px solid #fff;
     box-shadow:0 2px 8px rgba(0,0,0,.3);font-size:13px}
-  .pin.a{background:var(--green)}.pin.b{background:var(--orange)}
+  .pin.a{background:var(--green)}.pin.b{background:var(--orange)}.pin.c{background:#5E6B66;font-size:14px}
   label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:12px 0 5px}
   input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fff;color:var(--ink)}
   textarea{min-height:70px;resize:vertical}
@@ -295,7 +302,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 const I18N = {
-ru:{custom:"Свой маршрут",customSub:"Любое место в Кыргызстане: выберите старт и цель на карте",tapA:"Нажмите на карте точку СТАРТА (A)",tapB:"Теперь нажмите точку ЦЕЛИ (B)",reset:"Сбросить",myLoc:"📍 Я здесь (старт)",outside:"Точка вне Кыргызстана",approx:"Расчёт примерный: прямая линия × 1.3 и правило Нейсмита. Это не трек тропы.",needAB:"Выберите на карте старт и цель",calcRoute:"Считаем высоты…",elevErr:"Не удалось получить высоты, попробуйте ещё раз",locErr:"Не удалось определить местоположение",startElev:"Старт",goalElev:"Цель",newPlan:"+ Новый план",shareTg:"📤 Отправить в Telegram",copy:"Копировать",copied:"Скопировано ✓",connectMe:"📍 Подключить мой Telegram",connectHint:"Чтобы делиться геопозицией и отметиться кнопкой «Я вернулся» прямо в боте.",shareText:"Я иду в горы. Нажми «Start», чтобы бот предупредил тебя, если я не вернусь вовремя.",emergency:"SOS",eyebrow1:"Планируйте безопасно",h1a:"Горы Кыргызстана —",h1b:"без лишнего риска",
+ru:{carFrom:"🚗 Откуда едете (по желанию)",carPh:"Бишкек, Каракол…",walkFrom:"🥾 Где начинаете пешком (A)",goal:"🏁 Цель (B)",drive:"🚗 На машине: ~{km} км, ~{t}",leaveBy:"Выезжайте из {p} в {t}",leaveSub:"Дорога ~{d}, чтобы начать пешком в {s}. Самый поздний выезд: {l}",needGoal:"Теперь укажите цель (B)",hm:"{h} ч {m} мин",mOnly:"{m} мин",from:"Откуда",to:"Куда",fromPh:"Бишкек — Ала-Арча или место старта",toPh:"Водопад Ак-Сай, пик, озеро…",search:"Найти",notFound:"Не нашли «{q}». Попробуйте иначе или выберите на карте",farNote:"Похоже, часть пути вы проедете на машине ({d} км по прямой). Для точного расчёта укажите, откуда начинается пеший маршрут.",orMap:"или нажмите на карте",custom:"Свой маршрут",customSub:"Любое место в Кыргызстане: выберите старт и цель на карте",tapA:"Нажмите на карте точку СТАРТА (A)",tapB:"Теперь нажмите точку ЦЕЛИ (B)",reset:"Сбросить",myLoc:"📍 Я здесь (старт)",outside:"Точка вне Кыргызстана",approx:"Расчёт примерный: прямая линия × 1.3 и правило Нейсмита. Это не трек тропы.",needAB:"Выберите на карте старт и цель",calcRoute:"Считаем высоты…",elevErr:"Не удалось получить высоты, попробуйте ещё раз",locErr:"Не удалось определить местоположение",startElev:"Старт",goalElev:"Цель",newPlan:"+ Новый план",shareTg:"📤 Отправить в Telegram",copy:"Копировать",copied:"Скопировано ✓",connectMe:"📍 Подключить мой Telegram",connectHint:"Чтобы делиться геопозицией и отметиться кнопкой «Я вернулся» прямо в боте.",shareText:"Я иду в горы. Нажми «Start», чтобы бот предупредил тебя, если я не вернусь вовремя.",emergency:"SOS",eyebrow1:"Планируйте безопасно",h1a:"Горы Кыргызстана —",h1b:"без лишнего риска",
  lead:"Риск маршрута на сегодня, что взять с собой и тревога близким, если вы не вернулись.",
  date:"Дата",start:"Выход в",exp:"Опыт в горах",beginner:"Новичок",intermediate:"Хожу иногда",experienced:"Опытный",
  crampons:"Есть шипы на обувь для льда",alone:"Иду один",check:"Проверить риск",calc:"Считаем риск…",
@@ -331,7 +338,7 @@ ru:{custom:"Свой маршрут",customSub:"Любое место в Кыр�
  routesErr:"Не удалось загрузить маршруты. Сервер запущен?",riskErr:"Не получилось посчитать риск",
  dangerSmall:"Экстренная служба · Кыргызстан",danger:"В опасности? Звоните 112",call:"Позвонить",
  footer:"Подсказка, а не гарантия безопасности. Всегда оценивайте условия на месте.",namePh:"Айгерим"},
-ky:{custom:"Өз маршрутум",customSub:"Кыргызстандын каалаган жери: картадан башталышын жана максатын тандаңыз",tapA:"Картадан БАШТАЛЫШ чекитин басыңыз (A)",tapB:"Эми МАКСАТ чекитин басыңыз (B)",reset:"Тазалоо",myLoc:"📍 Мен бул жердемин (башталыш)",outside:"Чекит Кыргызстандан тышкары",approx:"Болжолдуу эсеп: түз сызык × 1.3 жана Нейсмит эрежеси. Бул жолдун треги эмес.",needAB:"Картадан башталышты жана максатты тандаңыз",calcRoute:"Бийиктиктер эсептелүүдө…",elevErr:"Бийиктиктерди алуу мүмкүн болгон жок, кайра аракет кылыңыз",locErr:"Жайгашкан жерди аныктоо мүмкүн болгон жок",startElev:"Башталыш",goalElev:"Максат",newPlan:"+ Жаңы план",shareTg:"📤 Telegram аркылуу жөнөтүү",copy:"Көчүрүү",copied:"Көчүрүлдү ✓",connectMe:"📍 Менин Telegram'ымды туташтыруу",connectHint:"Геопозицияны бөлүшүү жана боттон «Мен кайтып келдим» баскычын басуу үчүн.",shareText:"Мен тоого барам. Убагында кайтпасам, бот сага кабар бериши үчүн «Start» бас.",emergency:"SOS",eyebrow1:"Коопсуз пландаңыз",h1a:"Кыргызстандын тоолору —",h1b:"ашыкча тобокелсиз",
+ky:{carFrom:"🚗 Кайдан барасыз (каалоо боюнча)",carPh:"Бишкек, Каракол…",walkFrom:"🥾 Жөө кайдан баштайсыз (A)",goal:"🏁 Максат (B)",drive:"🚗 Машина менен: ~{km} км, ~{t}",leaveBy:"{p} шаарынан {t} чыгыңыз",leaveSub:"Жол ~{d}, жөө {s} баштоо үчүн. Эң кеч чыгуу: {l}",needGoal:"Эми максатты көрсөтүңүз (B)",hm:"{h} саат {m} мүн",mOnly:"{m} мүн",from:"Кайдан",to:"Кайда",fromPh:"Бишкек — Ала-Арча же башталыш жери",toPh:"Ак-Сай шаркыратмасы, чоку, көл…",search:"Издөө",notFound:"«{q}» табылган жок. Башкача жазып көрүңүз же картадан тандаңыз",farNote:"Жолдун бир бөлүгүн машина менен өтөсүз окшойт (түз {d} км). Так эсеп үчүн жөө жүрүш башталган жерди көрсөтүңүз.",orMap:"же картадан басыңыз",custom:"Өз маршрутум",customSub:"Кыргызстандын каалаган жери: картадан башталышын жана максатын тандаңыз",tapA:"Картадан БАШТАЛЫШ чекитин басыңыз (A)",tapB:"Эми МАКСАТ чекитин басыңыз (B)",reset:"Тазалоо",myLoc:"📍 Мен бул жердемин (башталыш)",outside:"Чекит Кыргызстандан тышкары",approx:"Болжолдуу эсеп: түз сызык × 1.3 жана Нейсмит эрежеси. Бул жолдун треги эмес.",needAB:"Картадан башталышты жана максатты тандаңыз",calcRoute:"Бийиктиктер эсептелүүдө…",elevErr:"Бийиктиктерди алуу мүмкүн болгон жок, кайра аракет кылыңыз",locErr:"Жайгашкан жерди аныктоо мүмкүн болгон жок",startElev:"Башталыш",goalElev:"Максат",newPlan:"+ Жаңы план",shareTg:"📤 Telegram аркылуу жөнөтүү",copy:"Көчүрүү",copied:"Көчүрүлдү ✓",connectMe:"📍 Менин Telegram'ымды туташтыруу",connectHint:"Геопозицияны бөлүшүү жана боттон «Мен кайтып келдим» баскычын басуу үчүн.",shareText:"Мен тоого барам. Убагында кайтпасам, бот сага кабар бериши үчүн «Start» бас.",emergency:"SOS",eyebrow1:"Коопсуз пландаңыз",h1a:"Кыргызстандын тоолору —",h1b:"ашыкча тобокелсиз",
  lead:"Бүгүнкү маршруттун тобокели, эмне алуу керек жана кайтпай калсаңыз жакындарыңызга эскертүү.",
  date:"Күнү",start:"Чыгуу убактысы",exp:"Тоодогу тажрыйба",beginner:"Жаңы баштаган",intermediate:"Кээде барам",experienced:"Тажрыйбалуу",
  crampons:"Бут кийимге муз үчүн шиптер бар",alone:"Жалгыз барам",check:"Тобокелди текшерүү",calc:"Эсептеп жатабыз…",
@@ -367,7 +374,7 @@ ky:{custom:"Өз маршрутум",customSub:"Кыргызстандын ка�
  routesErr:"Маршруттар жүктөлгөн жок. Сервер иштеп жатабы?",riskErr:"Тобокелди эсептей алган жокпуз",
  dangerSmall:"Тез жардам кызматы · Кыргызстан",danger:"Коркунучтабы? 112ге чалыңыз",call:"Чалуу",
  footer:"Бул кеңеш гана, коопсуздукка кепилдик эмес. Шарттарды ар дайым жеринде баалаңыз.",namePh:"Айгерим"},
-en:{custom:"Custom route",customSub:"Anywhere in Kyrgyzstan: pick start and goal on the map",tapA:"Tap the START point on the map (A)",tapB:"Now tap the GOAL point (B)",reset:"Reset",myLoc:"📍 I'm here (start)",outside:"Point is outside Kyrgyzstan",approx:"Approximate: straight line × 1.3 and Naismith's rule. Not a trail track.",needAB:"Pick start and goal on the map",calcRoute:"Getting elevations…",elevErr:"Couldn't get elevations, try again",locErr:"Couldn't get your location",startElev:"Start",goalElev:"Goal",newPlan:"+ New plan",shareTg:"📤 Send via Telegram",copy:"Copy",copied:"Copied ✓",connectMe:"📍 Connect my Telegram",connectHint:"To share your live location and press “I'm back” right in the bot.",shareText:"I'm going hiking. Tap Start so the bot can alert you if I don't come back on time.",emergency:"SOS",eyebrow1:"Plan safely",h1a:"Hike Kyrgyzstan's peaks",h1b:"safely & prepared",
+en:{carFrom:"🚗 Driving from (optional)",carPh:"Bishkek, Karakol…",walkFrom:"🥾 Where you start walking (A)",goal:"🏁 Goal (B)",drive:"🚗 By car: ~{km} km, ~{t}",leaveBy:"Leave {p} at {t}",leaveSub:"~{d} drive to start walking at {s}. Latest departure: {l}",needGoal:"Now enter the goal (B)",hm:"{h} h {m} min",mOnly:"{m} min",from:"From",to:"To",fromPh:"Bishkek — Ala-Archa or the start point",toPh:"Ak-Sai waterfall, peak, lake…",search:"Find",notFound:"Couldn't find “{q}”. Try another spelling or tap the map",farNote:"Looks like part of the way is by car ({d} km straight). For an accurate estimate, enter where the walk starts.",orMap:"or tap the map",custom:"Custom route",customSub:"Anywhere in Kyrgyzstan: pick start and goal on the map",tapA:"Tap the START point on the map (A)",tapB:"Now tap the GOAL point (B)",reset:"Reset",myLoc:"📍 I'm here (start)",outside:"Point is outside Kyrgyzstan",approx:"Approximate: straight line × 1.3 and Naismith's rule. Not a trail track.",needAB:"Pick start and goal on the map",calcRoute:"Getting elevations…",elevErr:"Couldn't get elevations, try again",locErr:"Couldn't get your location",startElev:"Start",goalElev:"Goal",newPlan:"+ New plan",shareTg:"📤 Send via Telegram",copy:"Copy",copied:"Copied ✓",connectMe:"📍 Connect my Telegram",connectHint:"To share your live location and press “I'm back” right in the bot.",shareText:"I'm going hiking. Tap Start so the bot can alert you if I don't come back on time.",emergency:"SOS",eyebrow1:"Plan safely",h1a:"Hike Kyrgyzstan's peaks",h1b:"safely & prepared",
  lead:"Today's route risk, what to pack, and an alert to your family if you don't come back.",
  date:"Date",start:"Start at",exp:"Mountain experience",beginner:"Beginner",intermediate:"Sometimes hike",experienced:"Experienced",
  crampons:"I have ice spikes for my boots",alone:"I'm going alone",check:"Check risk",calc:"Calculating…",
@@ -478,8 +485,17 @@ async function post(path, data){
 }
 
 // --- custom route (A -> B on the map) -----------------------------------------
-const CUSTOM = {id:"custom", custom:true, a:null, b:null, ea:null, eb:null, ready:false, busy:false, err:""};
-let mA = null, mB = null, line = null;
+const CUSTOM = {id:"custom", custom:true, car:null, a:null, b:null, ea:null, eb:null, ready:false, busy:false, err:""};
+let mA = null, mB = null, mC = null, line = null, carLine = null;
+function driveInfo(){                               // mountain roads: x1.4 of straight line, ~45 km/h, +15 min parking
+  if (!CUSTOM.car || !CUSTOM.a) return null;
+  const km = Math.round(haversine(CUSTOM.car, CUSTOM.a) * 1.4);
+  const min = Math.round((km / 45 + 0.25) * 60 / 5) * 5;
+  return {km, min};
+}
+const fmtDur = min => min >= 60 ? T("hm", {h: Math.floor(min / 60), m: min % 60}) : T("mOnly", {m: min});
+const minusMin = (hhmm, min) => { const [h, m] = hhmm.split(":").map(Number); const t = ((h * 60 + m - min) % 1440 + 1440) % 1440;
+  return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
 const inKG = (lat, lon) => lat >= 39.1 && lat <= 43.4 && lon >= 69.2 && lon <= 80.4;
 function haversine(a, b){
   const R = 6371, toR = x => x * Math.PI / 180;
@@ -513,25 +529,96 @@ async function fetchElevations(){
 function pinIcon(t){ return L.divIcon({className:"", html:`<div class="pin ${t}">${t.toUpperCase()}</div>`, iconSize:[28,28], iconAnchor:[14,14]}); }
 function drawCustom(){
   if (!map) return;
-  [mA, mB, line].forEach(x => x && map.removeLayer(x)); mA = mB = line = null;
+  [mA, mB, mC, line, carLine].forEach(x => x && map.removeLayer(x)); mA = mB = mC = line = carLine = null;
+  if (CUSTOM.car) mC = L.marker(CUSTOM.car, {icon: L.divIcon({className:"", html:`<div class="pin c">🚗</div>`, iconSize:[28,28], iconAnchor:[14,14]})}).addTo(map);
+  if (CUSTOM.car && CUSTOM.a) carLine = L.polyline([CUSTOM.car, CUSTOM.a], {color:"#5E6B66", weight:3, dashArray:"2 8"}).addTo(map);
   if (CUSTOM.a) mA = L.marker(CUSTOM.a, {icon: pinIcon("a")}).addTo(map);
   if (CUSTOM.b) mB = L.marker(CUSTOM.b, {icon: pinIcon("b")}).addTo(map);
   if (CUSTOM.a && CUSTOM.b) line = L.polyline([CUSTOM.a, CUSTOM.b], {color:"#F26B1D", weight:4, dashArray:"8 8"}).addTo(map);
 }
 function setPoint(lat, lon){
   if (!inKG(lat, lon)){ CUSTOM.err = T("outside"); renderCustom(); return; }
-  if (!CUSTOM.a || (CUSTOM.a && CUSTOM.b)){ CUSTOM.a = [lat, lon]; CUSTOM.b = null; CUSTOM.ready = false; }
-  else { CUSTOM.b = [lat, lon]; }
+  if (!CUSTOM.a || (CUSTOM.a && CUSTOM.b)){ CUSTOM.a = [lat, lon]; CUSTOM.b = null; CUSTOM.ready = false; CUSTOM.nameA = ""; CUSTOM.nameB = ""; }
+  else { CUSTOM.b = [lat, lon]; CUSTOM.nameB = ""; }
   CUSTOM.err = ""; drawCustom(); renderCustom();
   if (CUSTOM.a && CUSTOM.b) fetchElevations();
+}
+// --- search places by name (free: Open-Meteo geocoding + OpenStreetMap Nominatim) ---
+async function geocode(q){
+  const out = [], lang = LANG === "en" ? "en" : "ru";
+  try {
+    const r = await fetch("https://geocoding-api.open-meteo.com/v1/search?" +
+      new URLSearchParams({name: q, count: 5, language: lang, countryCode: "KG", format: "json"}));
+    const js = await r.json();
+    (js.results || []).forEach(x => out.push({name: x.name, sub: [x.admin1, x.admin2].filter(Boolean).join(", "), lat: x.latitude, lon: x.longitude}));
+  } catch(e){}
+  try {
+    const r = await fetch("https://nominatim.openstreetmap.org/search?" +
+      new URLSearchParams({q, format: "json", countrycodes: "kg", limit: 5, "accept-language": lang}));
+    const js = await r.json();
+    js.forEach(x => {
+      const lat = +x.lat, lon = +x.lon;
+      if (!out.some(o => Math.abs(o.lat - lat) < 0.02 && Math.abs(o.lon - lon) < 0.02)) {
+        const parts = x.display_name.split(", ");
+        out.push({name: parts[0], sub: parts.slice(1, 3).join(", "), lat, lon});
+      }
+    });
+  } catch(e){}
+  return out.filter(o => inKG(o.lat, o.lon)).slice(0, 6);
+}
+const SEP = /\s+(?:-|–|—|->|→)\s+/;
+const FIELD = {car: ["#c-car", "#s-car", "nameCar"], a: ["#c-from", "#s-from", "nameA"], b: ["#c-to", "#s-to", "nameB"]};
+async function searchField(which){
+  const inp = $(FIELD[which][0]), q = inp.value.trim();
+  if (!q) return;
+  if (SEP.test(q)){                                  // "Бишкек — Ала-Арча — Ак-Сай" typed in one field
+    const parts = q.split(SEP).slice(0, 3);
+    const found = [];
+    for (const part of parts){
+      const r = await geocode(part);
+      if (!r.length){ CUSTOM.err = T("notFound", {q: part}); renderCustom(); return; }
+      found.push(r[0]);
+    }
+    if (found.length === 3) { setNamed("car", found[0]); setNamed("a", found[1]); setNamed("b", found[2]); }
+    else if (haversine([found[0].lat, found[0].lon], [found[1].lat, found[1].lon]) > 25){
+      setNamed("car", found[0]); setNamed("a", found[1]); CUSTOM.b = null; CUSTOM.nameB = "";
+    } else { setNamed("a", found[0]); setNamed("b", found[1]); }
+    afterPick(); return;
+  }
+  const list = await geocode(q), box = $(FIELD[which][1]);
+  if (!list.length){ CUSTOM.err = T("notFound", {q}); renderCustom(); return; }
+  box.innerHTML = `<div class="sugg">${list.map((o, i) => `<button data-i="${i}">${esc(o.name)}<small>${esc(o.sub)}</small></button>`).join("")}</div>`;
+  box.querySelectorAll("button").forEach(b => b.onclick = () => { box.innerHTML = ""; setNamed(which, list[+b.dataset.i]); afterPick(); });
+}
+function setNamed(which, o){ CUSTOM[which] = [o.lat, o.lon]; CUSTOM[FIELD[which][2]] = o.name; CUSTOM.err = ""; }
+function afterPick(){
+  CUSTOM.ready = false; drawCustom();
+  const pts = [CUSTOM.car, CUSTOM.a, CUSTOM.b].filter(Boolean);
+  if (map && pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.3), {maxZoom: 12});
+  if (CUSTOM.a && CUSTOM.b) fetchElevations(); else renderCustom();
+  renderRoutes();
 }
 function renderCustom(){
   const el = $("#cpanel");
   if (!selected || !selected.custom){ el.style.display = "none"; return; }
   const c = CUSTOM; el.style.display = "";
   const step = !c.a ? T("tapA") : !c.b ? T("tapB") : c.busy ? T("calcRoute") : "";
+  const far = c.ready && haversine(c.a, c.b) > 25;
+  const dr = driveInfo();
   el.innerHTML = `
+    <div class="geo"><label for="c-car" style="margin-top:0">${T("carFrom")}</label>
+      <div class="row"><input id="c-car" placeholder="${T("carPh")}" value="${esc(c.nameCar || "")}"><button class="btn dark go" id="c-fc">${T("search")}</button></div>
+      <div id="s-car"></div></div>
+    <div class="geo"><label for="c-from">${T("walkFrom")}</label>
+      <div class="row"><input id="c-from" placeholder="${T("fromPh")}" value="${esc(c.nameA || "")}"><button class="btn dark go" id="c-fa">${T("search")}</button></div>
+      <div id="s-from"></div></div>
+    <div class="geo"><label for="c-to">${T("goal")}</label>
+      <div class="row"><input id="c-to" placeholder="${T("toPh")}" value="${esc(c.nameB || "")}"><button class="btn dark go" id="c-fb">${T("search")}</button></div>
+      <div id="s-to"></div></div>
+    <div class="meta" style="margin:6px 0 10px">${T("orMap")} ↑</div>
     ${step ? `<div class="step">${step}</div>` : ""}
+    ${far ? `<div class="notice" style="background:var(--med-bg);color:var(--med-ink);margin:0 0 10px">${T("farNote", {d: Math.round(haversine(c.a, c.b))})}</div>` : ""}
+    ${dr ? `<div class="meta" style="margin:0 0 8px;color:var(--ink)">${T("drive", {km: dr.km, t: fmtDur(dr.min)})}</div>` : ""}
     ${c.ready ? `<div class="stats" style="border:0;padding:0">
         <div><small>${T("dist")}</small><b>${c.distance_km} ${T("km")}</b></div>
         <div><small>${T("gain")}</small><b>+${c.gain_m} ${T("m")}</b></div>
@@ -541,7 +628,11 @@ function renderCustom(){
       <div class="meta">ⓘ ${T("approx")}</div>` : ""}
     ${c.err ? `<div class="notice err" style="margin-top:8px">${esc(c.err)}</div>` : ""}
     <div class="tools"><button class="btn ghost" id="c-loc">${T("myLoc")}</button><button class="btn ghost" id="c-reset">${T("reset")}</button></div>`;
-  $("#c-reset").onclick = () => { Object.assign(CUSTOM, {a:null, b:null, ready:false, err:""}); drawCustom(); renderCustom(); renderRoutes(); };
+  $("#c-fa").onclick = () => searchField("a"); $("#c-fb").onclick = () => searchField("b"); $("#c-fc").onclick = () => searchField("car");
+  $("#c-car").onkeydown = e => { if (e.key === "Enter") searchField("car"); };
+  $("#c-from").onkeydown = e => { if (e.key === "Enter") searchField("a"); };
+  $("#c-to").onkeydown = e => { if (e.key === "Enter") searchField("b"); };
+  $("#c-reset").onclick = () => { Object.assign(CUSTOM, {car:null, a:null, b:null, nameCar:"", nameA:"", nameB:"", ready:false, err:""}); drawCustom(); renderCustom(); renderRoutes(); };
   $("#c-loc").onclick = () => {
     if (!navigator.geolocation){ CUSTOM.err = T("locErr"); renderCustom(); return; }
     navigator.geolocation.getCurrentPosition(
@@ -631,6 +722,9 @@ function renderRisk(r){
     {b: T("rec_turn", {t: r.turn_back_time}), s: T("rec_turn_sub", {d: r.dark_at})},
     ...(r.too_long ? [] : [{b: T("rec_start", {t: r.latest_start}), s: T("rec_start_sub", {r: r.expected_return})}]),
   ];
+  const dr = selected && selected.custom ? driveInfo() : null;
+  if (dr && !r.too_long) recs.unshift({b: T("leaveBy", {p: CUSTOM.nameCar || "🚗", t: minusMin($("#start").value, dr.min)}),
+    s: T("leaveSub", {d: fmtDur(dr.min), s: $("#start").value, l: minusMin(r.latest_start, dr.min)})});
   $("#risk").innerHTML = `
     <div class="card">
       <p class="eyebrow" style="color:var(--muted)">${T("riskEyebrow")}</p>
