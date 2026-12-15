@@ -14,6 +14,7 @@ Levels: < 0.3 low, 0.3–0.6 medium, >= 0.6 high.
 CLI test:  python predict.py ala_archa 2026-12-15
 """
 import sys
+import time
 from datetime import date as _date
 from pathlib import Path
 
@@ -23,7 +24,7 @@ import pandas as pd
 sys.path.insert(0, str(Path(__file__).parent))
 from config import ALL_POINTS, LEVELS, MODEL_PATH  # noqa: E402
 from features import REASON_TEXT, compute_features  # noqa: E402
-from weather_api import fetch  # noqa: E402
+from weather_api import _to_daily, fetch  # noqa: E402
 
 _bundle = None
 
@@ -96,12 +97,44 @@ def predict_from_weather(daily: pd.DataFrame, target_date, lang="en") -> dict:
     }
 
 
-def predict_for_point(point_id: str, target_date=None, lang="en") -> dict:
-    """Uses the Open-Meteo forecast (last 7 days + next 7 days)."""
-    p = ALL_POINTS[point_id]
+_FORECAST: dict = {}            # point_id -> (fetched_at, daily DataFrame)
+FRESH_S = 3 * 3600              # reuse a forecast for 3 hours
+STALE_S = 24 * 3600             # if Open-Meteo refuses, an older forecast is still better than nothing
+
+
+def get_forecast(lat: float, lon: float, elevation: float) -> pd.DataFrame:
+    """Open-Meteo forecast with cache, retry on 429 and stale fallback."""
+    key = (round(lat, 2), round(lon, 2), round(elevation, -1))
+    cached = _FORECAST.get(key)
+    if cached and time.time() - cached[0] < FRESH_S:
+        return cached[1]
+    last_err = None
+    for wait in (0, 2, 5):
+        time.sleep(wait)
+        try:
+            daily = fetch(lat, lon, elevation, forecast=True)
+            _FORECAST[key] = (time.time(), daily)
+            return daily
+        except Exception as e:                                      # noqa: BLE001
+            last_err = e
+    if cached and time.time() - cached[0] < STALE_S:
+        return cached[1]
+    raise RuntimeError(f"weather unavailable: {last_err}")
+
+
+def predict_for_location(lat: float, lon: float, elevation: float, target_date=None, lang="en",
+                         forecast_json: dict | None = None) -> dict:
+    """Risk for any point in the mountains. forecast_json: raw Open-Meteo answer sent by
+    the user's browser (so the server does not hit the Open-Meteo rate limit)."""
     target_date = target_date or _date.today().isoformat()
-    daily = fetch(p["lat"], p["lon"], p["elevation"], forecast=True)
-    out = predict_from_weather(daily, target_date, lang)
+    daily = _to_daily(forecast_json) if forecast_json else get_forecast(lat, lon, elevation)
+    return predict_from_weather(daily, target_date, lang)
+
+
+def predict_for_point(point_id: str, target_date=None, lang="en", forecast_json: dict | None = None) -> dict:
+    """Risk for one of the known gorges (see config.POINTS)."""
+    p = ALL_POINTS[point_id]
+    out = predict_for_location(p["lat"], p["lon"], p["elevation"], target_date, lang, forecast_json)
     return {"point": point_id, "place": p["name"], **out}
 
 
