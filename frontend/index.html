@@ -526,8 +526,8 @@ async function fetchElevations(){
   const c = CUSTOM;
   // Walking start too far from the goal: that part is by car. Move it to "driving from" and pick a trailhead.
   if (haversine(c.a, c.b) > 25){
-    if (!c.car){ c.car = c.a; c.nameCar = c.nameA; }
-    c.a = null; c.nameA = ""; autoTrailhead(); return;
+    if (!c.car && !c.auto){ c.car = c.a; c.nameCar = c.nameA; }   // an auto trailhead is never a "driving from" place
+    c.a = null; c.nameA = ""; c.auto = null; autoTrailhead(); return;
   }
   c.busy = true; c.err = ""; c.ready = false; renderCustom();
   try {
@@ -626,7 +626,9 @@ async function searchField(which){
   box.querySelectorAll("button").forEach(b => b.onclick = () => { box.innerHTML = ""; setNamed(which, list[+b.dataset.i]); afterPick(); });
 }
 function setNamed(which, o){ CUSTOM[which] = [o.lat, o.lon]; CUSTOM[FIELD[which][2]] = o.name; CUSTOM.err = "";
-  if (which === "a") CUSTOM.auto = null; }
+  if (which === "a") CUSTOM.auto = null;
+  if (which === "b" && CUSTOM.auto){ CUSTOM.a = null; CUSTOM.nameA = ""; CUSTOM.auto = null; }  // new goal: pick its own trailhead
+  CUSTOM.ready = false; }
 function afterPick(){
   if (CUSTOM.b && !CUSTOM.a && !CUSTOM.finding){ autoTrailhead(); return; }
   CUSTOM.ready = false; drawCustom();
