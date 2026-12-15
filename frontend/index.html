@@ -559,30 +559,47 @@ function setPoint(lat, lon){
   if (CUSTOM.a && CUSTOM.b) fetchElevations();
 }
 // --- search places by name (free: Open-Meteo geocoding + OpenStreetMap Nominatim) ---
+// Mountains first: peaks, waterfalls, lakes, passes, huts come before villages and streets.
+const NATURE_GN = {PK:"⛰", PKS:"⛰", MT:"⛰", MTS:"⛰", RDGE:"⛰", PASS:"⛰", GLCR:"🧊", FLLS:"💧", LK:"💧", LKS:"💧",
+                   SPNG:"💧", STM:"💧", VAL:"🏞", GRGE:"🏞", CNYN:"🏞", HUT:"🛖", CMP:"⛺"};
+function natureIcon(cls, type){
+  if (type === "peak" || type === "volcano" || type === "ridge" || type === "saddle" || cls === "mountain_pass") return "⛰";
+  if (type === "glacier") return "🧊";
+  if (type === "waterfall" || type === "water" || type === "spring" || type === "lake") return "💧";
+  if (type === "alpine_hut" || type === "wilderness_hut") return "🛖";
+  if (type === "valley" || type === "gorge" || type === "viewpoint") return "🏞";
+  if (type === "camp_site") return "⛺";
+  return "";
+}
 async function geocode(q){
-  // Search inside the Kyrgyzstan map frame, not by country: border peaks (Lenin Peak, Khan Tengri)
+  // Search inside the Kyrgyzstan border, not by country: border peaks (Lenin Peak, Khan Tengri)
   // are often filed under a neighbour country in the databases.
   const out = [], lang = LANG === "en" ? "en" : "ru";
-  const add = (name, sub, lat, lon) => {
-    if (inKG(lat, lon) && !out.some(o => Math.abs(o.lat - lat) < 0.02 && Math.abs(o.lon - lon) < 0.02)) out.push({name, sub, lat, lon});
+  const add = (name, sub, lat, lon, icon) => {
+    if (!inKG(lat, lon)) return;
+    const same = out.find(o => Math.abs(o.lat - lat) < 0.02 && Math.abs(o.lon - lon) < 0.02);
+    if (same){ if (icon && !same.icon) same.icon = icon; return; }
+    out.push({name, sub, lat, lon, icon});
   };
   const om = async extra => {
     try {
       const r = await fetch("https://geocoding-api.open-meteo.com/v1/search?" +
-        new URLSearchParams({name: q, count: 10, language: lang, format: "json", ...extra}));
+        new URLSearchParams({name: q, count: 20, language: lang, format: "json", ...extra}));
       const js = await r.json();
-      (js.results || []).forEach(x => add(x.name, [x.admin1, x.country].filter(Boolean).join(", "), x.latitude, x.longitude));
+      (js.results || []).forEach(x => add(x.name, [x.admin1, x.country].filter(Boolean).join(", "),
+                                          x.latitude, x.longitude, NATURE_GN[x.feature_code] || ""));
     } catch(e){}
   };
   await om({countryCode: "KG"});
   await om({});
   try {
     const r = await fetch("https://nominatim.openstreetmap.org/search?" +
-      new URLSearchParams({q, format: "json", limit: 8, "accept-language": lang, viewbox: "69.2,43.4,80.4,39.1", bounded: 1}));
+      new URLSearchParams({q, format: "json", limit: 15, "accept-language": lang, viewbox: "69.2,43.4,80.4,39.1", bounded: 1}));
     const js = await r.json();
-    js.forEach(x => { const parts = x.display_name.split(", "); add(parts[0], parts.slice(1, 3).join(", "), +x.lat, +x.lon); });
+    js.forEach(x => { const parts = x.display_name.split(", ");
+      add(parts[0], parts.slice(1, 3).join(", "), +x.lat, +x.lon, natureIcon(x.class, x.type)); });
   } catch(e){}
-  return out.slice(0, 6);
+  return out.map((o, i) => ({...o, i})).sort((x, y) => (!!y.icon - !!x.icon) || x.i - y.i).slice(0, 8);
 }
 const SEP = /\s+(?:-|–|—|->|→)\s+/;
 const FIELD = {car: ["#c-car", "#s-car", "nameCar"], a: ["#c-from", "#s-from", "nameA"], b: ["#c-to", "#s-to", "nameB"]};
@@ -605,7 +622,7 @@ async function searchField(which){
   }
   const list = await geocode(q), box = $(FIELD[which][1]);
   if (!list.length){ CUSTOM.err = T("notFound", {q}); renderCustom(); return; }
-  box.innerHTML = `<div class="sugg">${list.map((o, i) => `<button data-i="${i}">${esc(o.name)}<small>${esc(o.sub)}</small></button>`).join("")}</div>`;
+  box.innerHTML = `<div class="sugg">${list.map((o, i) => `<button data-i="${i}">${o.icon ? o.icon + " " : ""}${esc(o.name)}<small>${esc(o.sub)}</small></button>`).join("")}</div>`;
   box.querySelectorAll("button").forEach(b => b.onclick = () => { box.innerHTML = ""; setNamed(which, list[+b.dataset.i]); afterPick(); });
 }
 function setNamed(which, o){ CUSTOM[which] = [o.lat, o.lon]; CUSTOM[FIELD[which][2]] = o.name; CUSTOM.err = "";
