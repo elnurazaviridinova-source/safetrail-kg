@@ -23,6 +23,8 @@ import os
 import random
 import sqlite3
 import sys
+import threading
+import time
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
 from functools import lru_cache
@@ -414,10 +416,35 @@ def start_bot():
         print("TELEGRAM_TOKEN not set: bot is off (create backend/.env)")
         return
     try:
-        BOT = Bot(token, db, find_route, route_name, do_checkin, os.environ.get("WEB_URL", ""))
+        BOT = Bot(token, db, find_route, route_name, do_checkin, os.environ.get("WEB_URL", ""),
+                  grace_min=int(os.environ.get("ALERT_GRACE_MIN", "30")))
         BOT.start()
     except Exception as e:                                          # noqa: BLE001
         print("Bot not started:", e)
+    keep_awake()
+
+
+def keep_awake():
+    """Free hosting (Render) sleeps after 15 min without visitors, which would stop the bot.
+    The server visits itself every 10 minutes to stay awake."""
+    url = os.environ.get("WEB_URL", "")
+    if not url.startswith("https://"):
+        return
+
+    def loop():
+        while True:
+            time.sleep(600)
+            try:
+                requests.get(url.rstrip("/") + "/health", timeout=20)
+            except Exception:                                       # noqa: BLE001
+                pass
+    import requests
+    threading.Thread(target=loop, daemon=True).start()
+
+
+@app.get("/health")
+def health():
+    return {"ok": True, "model": MODEL_READY, "bot": BOT.username if BOT else None}
 
 
 # The web app (frontend/index.html) is served by the same server, so the app

@@ -78,10 +78,11 @@ def map_url(lat, lon):
 
 
 class Bot:
-    def __init__(self, token: str, db, find_route, route_name, on_checkin, web_url: str = ""):
+    def __init__(self, token: str, db, find_route, route_name, on_checkin, web_url: str = "", grace_min: int = 30):
         self.api = f"https://api.telegram.org/bot{token}/"
         self.db, self.find_route, self.route_name, self.on_checkin = db, find_route, route_name, on_checkin
         self.web_url = web_url
+        self.grace = timedelta(minutes=grace_min)       # people are often a bit late: wait before alarming
         self.username = self.call("getMe")["username"]
 
     # --- Telegram API ---------------------------------------------------------
@@ -202,7 +203,7 @@ class Bot:
                     remind = con.execute("SELECT * FROM plans WHERE checked_in=0 AND reminded=0 AND hiker_chat_id IS NOT NULL "
                                          "AND return_by <= ?", (soon,)).fetchall()
                     overdue = con.execute("SELECT * FROM plans WHERE checked_in=0 AND alerted=0 AND contact_chat_id IS NOT NULL "
-                                          "AND return_by <= ?", (now.isoformat(timespec="seconds"),)).fetchall()
+                                          "AND return_by <= ?", ((now - self.grace).isoformat(timespec="seconds"),)).fetchall()
                 for p in map(dict, remind):
                     self.set_plan(p["id"], reminded=1)
                     self.send(p["hiker_chat_id"], t("remind", p["lang"], **self.plan_text_args(p)), self.back_button(p))
