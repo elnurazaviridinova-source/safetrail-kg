@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SafeTrail KG</title>
+<meta name="theme-color" content="#0F3D3E">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root{
+    --bg:#F4F1EA; --card:#FFFFFF; --ink:#1B2421; --muted:#5F6B66; --line:#E3DED3;
+    --pine:#0F3D3E; --pine-2:#1D5C5C;
+    --low:#2E7D4F; --low-bg:#E3F1E8;
+    --med:#B7791F; --med-bg:#FBF0DC;
+    --high:#B3261E; --high-bg:#FBE4E2;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+  .app{max-width:460px;margin:0 auto;min-height:100vh;padding:0 0 32px}
+  header{background:var(--pine);color:#fff;padding:18px 20px 16px}
+  .langs{float:right;display:flex;gap:4px}
+  .langs button{background:transparent;border:1px solid rgba(255,255,255,.35);color:#CFE3DE;border-radius:8px;
+    font:600 12px/1 inherit;font-family:inherit;padding:6px 8px;cursor:pointer}
+  .langs button.on{background:#F2C14E;border-color:#F2C14E;color:#0F3D3E}
+  header .brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:19px}
+  header .brand svg{flex:none}
+  header p{margin:4px 0 0;color:#CFE3DE;font-size:14px}
+  .steps{display:flex;gap:6px;margin-top:14px}
+  .steps span{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.25)}
+  .steps span.on{background:#F2C14E}
+  main{padding:16px}
+  .screen{display:none}
+  .screen.active{display:block}
+  h2{font-size:20px;margin:4px 0 12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+  #map{height:220px;border-radius:var(--radius);border:1px solid var(--line);margin-bottom:12px;z-index:0}
+  .routes{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+  .route{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;
+    background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;font:inherit;color:inherit;cursor:pointer}
+  .route small{display:block;color:var(--muted);font-size:13px}
+  .route.sel{border-color:var(--pine);background:#EAF2F0}
+  label{display:block;font-size:14px;color:var(--muted);margin:10px 0 4px}
+  input,select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff;color:var(--ink)}
+  .row{display:flex;gap:10px}.row>div{flex:1}
+  .toggle{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:15px;color:var(--ink)}
+  .toggle input{width:20px;height:20px;accent-color:var(--pine)}
+  .btn{display:block;width:100%;border:0;border-radius:12px;padding:14px;font-family:inherit;font-size:16px;font-weight:600;cursor:pointer;margin-top:12px}
+  .btn.primary{background:var(--pine);color:#fff}
+  .btn.primary:active{background:var(--pine-2)}
+  .btn.ghost{background:transparent;color:var(--pine);border:1.5px solid var(--pine)}
+  .btn.done{background:var(--low);color:#fff}
+  .btn:disabled{opacity:.6}
+  .verdict{border-radius:var(--radius);padding:18px;margin-bottom:12px;display:flex;gap:14px;align-items:center}
+  .verdict.low{background:var(--low-bg);color:var(--low)}
+  .verdict.medium{background:var(--med-bg);color:var(--med)}
+  .verdict.high{background:var(--high-bg);color:var(--high)}
+  .light{display:flex;flex-direction:column;gap:5px;background:#1B2421;padding:7px;border-radius:12px;flex:none}
+  .light i{width:16px;height:16px;border-radius:50%;background:#3A4440;display:block}
+  .verdict.high .light i:nth-child(1){background:#F0524A}
+  .verdict.medium .light i:nth-child(2){background:#F2C14E}
+  .verdict.low .light i:nth-child(3){background:#4CC67A}
+  .verdict b{font-size:22px;display:block;line-height:1.2}
+  .verdict span{font-size:14px}
+  ul.clean{list-style:none;margin:0;padding:0}
+  ul.clean li{padding:6px 0 6px 26px;position:relative}
+  ul.reasons li::before{content:"•";position:absolute;left:8px;color:var(--muted)}
+  ul.warn li::before{content:"⚠";position:absolute;left:2px}
+  .card h3{margin:0 0 6px;font-size:15px;color:var(--muted);font-weight:600}
+  .times{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .times div{background:var(--bg);border-radius:10px;padding:10px}
+  .times small{display:block;color:var(--muted);font-size:12px}
+  .times b{font-size:20px}
+  .times .key{background:var(--pine);color:#fff}.times .key small{color:#CFE3DE}
+  .meta{font-size:12px;color:var(--muted);margin-top:6px}
+  .gear li{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+  .gear li:last-child{border:0}
+  .gear input{width:22px;height:22px;margin-top:2px;accent-color:var(--pine);flex:none}
+  .gear small{display:block;color:var(--muted);font-size:13px}
+  .tag{font-size:11px;font-weight:600;color:var(--high);background:var(--high-bg);padding:1px 6px;border-radius:6px;margin-left:6px}
+  .notice{border-radius:12px;padding:12px 14px;font-size:14px;margin-top:12px}
+  .notice.err{background:var(--high-bg);color:var(--high)}
+  .notice.ok{background:var(--low-bg);color:var(--low)}
+  .share{word-break:break-all;background:var(--bg);border-radius:10px;padding:10px;font-size:14px}
+  .back{background:none;border:0;color:var(--pine);font:inherit;padding:0;margin-bottom:8px;cursor:pointer}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+  .chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 10px;font:inherit;font-size:13px;color:var(--ink);cursor:pointer}
+  .chip.on{border-color:var(--pine);background:#EAF2F0;color:var(--pine);font-weight:600}
+  .chip.bad{background:var(--med-bg);border-color:var(--med-bg);color:var(--med);cursor:default}
+  .chip.good{background:var(--low-bg);border-color:var(--low-bg);color:var(--low);cursor:default}
+  .rev{border-top:1px solid var(--line);padding:10px 0 4px;font-size:14px}
+  .rev .who{color:var(--muted);font-size:12px}
+  .stars{color:#E0A526;letter-spacing:1px}
+  .starpick button{background:none;border:0;font-size:28px;color:#D9D3C5;cursor:pointer;padding:0 2px}
+  .starpick button.on{color:#E0A526}
+  textarea{width:100%;min-height:70px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;resize:vertical}
+  .route .avg{font-size:12px;color:var(--muted);white-space:nowrap}
+  footer{text-align:center;font-size:12px;color:var(--muted);padding:8px 16px}
+  footer a{color:inherit}
+  .spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;
+    animation:spin .8s linear infinite;vertical-align:-3px;margin-right:6px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="langs" role="group" aria-label="Language">
+      <button data-lang="ru">RU</button><button data-lang="ky">KG</button><button data-lang="en">EN</button>
+    </div>
+    <div class="brand">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path d="M2 24 L11 8 L16 16 L19 12 L26 24 Z" fill="#F2C14E"/><path d="M9 11.5 L11 8 L13 11.5 Z" fill="#fff"/></svg>
+      SafeTrail KG
+    </div>
+    <p data-i18n="subtitle"></p>
+    <div class="steps" aria-hidden="true"><span class="on"></span><span></span><span></span><span></span></div>
+  </header>
+
+  <main>
+    <!-- 1. Route -->
+    <section class="screen active" id="s-route">
+      <h2 data-i18n="where"></h2>
+      <div id="map"></div>
+      <div class="routes" id="routes"></div>
+      <div class="card">
+        <div class="row">
+          <div><label for="date" data-i18n="date"></label><input type="date" id="date"></div>
+          <div><label for="start" data-i18n="start"></label><input type="time" id="start" value="09:00"></div>
+        </div>
+        <label for="exp" data-i18n="exp"></label>
+        <select id="exp">
+          <option value="beginner" data-i18n="beginner"></option>
+          <option value="intermediate" data-i18n="intermediate"></option>
+          <option value="experienced" data-i18n="experienced"></option>
+        </select>
+        <label class="toggle"><input type="checkbox" id="crampons"> <span data-i18n="crampons"></span></label>
+        <label class="toggle"><input type="checkbox" id="alone"> <span data-i18n="alone"></span></label>
+      </div>
+      <button class="btn primary" id="go-risk" data-i18n="check"></button>
+      <div id="route-err"></div>
+    </section>
+
+    <!-- 2. Risk -->
+    <section class="screen" id="s-risk">
+      <button class="back" data-go="s-route" data-i18n="changeRoute"></button>
+      <div id="risk"></div>
+      <div class="card" id="reviews"></div>
+      <button class="btn primary" data-go="s-gear" data-i18n="gearBtn"></button>
+      <button class="btn ghost" data-go="s-plan" data-i18n="planBtn"></button>
+    </section>
+
+    <!-- 3. Gear -->
+    <section class="screen" id="s-gear">
+      <button class="back" data-go="s-risk" data-i18n="toRisk"></button>
+      <h2 data-i18n="gearTitle"></h2>
+      <div class="card"><ul class="clean gear" id="gear"></ul></div>
+      <div id="gear-note"></div>
+      <button class="btn primary" data-go="s-plan" data-i18n="nextPlan"></button>
+    </section>
+
+    <!-- 4. Plan -->
+    <section class="screen" id="s-plan">
+      <button class="back" data-go="s-risk" data-i18n="toRisk"></button>
+      <h2 data-i18n="planTitle"></h2>
+      <div class="card" id="plan-form">
+        <p style="margin:0 0 4px;font-size:14px;color:var(--muted)" data-i18n="planDesc"></p>
+        <label for="pname" data-i18n="name"></label><input id="pname">
+        <label for="pback" data-i18n="backBy"></label><input type="time" id="pback">
+        <label for="pcontact" data-i18n="contact"></label><input id="pcontact" placeholder="@username">
+        <button class="btn primary" id="save-plan" data-i18n="save"></button>
+      </div>
+      <div id="plan-done"></div>
+    </section>
+  </main>
+
+  <footer><span data-i18n="footer"></span> <b>112</b><br>
+    Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0)</footer>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const API = "";                       // same server as the page
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg && tg.initData) { tg.ready(); tg.expand(); }
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const I18N = {
+ru:{reviews:"Условия на тропе",recentCond:"За последние 7 дней сообщали:",noReviews:"Пока нет отзывов. Были здесь недавно? Расскажите, какие условия.",addReview:"Оставить отзыв",rating:"Оценка маршрута",condLabel:"Что было на тропе",yourText:"Ваш отзыв (по желанию)",send:"Отправить",thanks:"Спасибо! Ваш отзыв поможет другим.",anon:"Аноним",c_ice:"Лёд",c_deep_snow:"Глубокий снег",c_clear:"Тропа чистая",c_wildlife:"Дикие животные",c_closed:"Тропа закрыта",c_crowded:"Много людей",pickRating:"Поставьте оценку",subtitle:"Безопасный маршрут в горах Кыргызстана",where:"Куда идёте?",date:"Дата",start:"Выход в",exp:"Опыт в горах",
+ beginner:"Новичок",intermediate:"Хожу иногда",experienced:"Опытный",crampons:"Есть шипы на обувь для льда",alone:"Иду один",
+ check:"Проверить риск",calc:"Считаем риск…",changeRoute:"← Изменить маршрут",gearBtn:"Что взять с собой",planBtn:"Оставить план близким",
+ toRisk:"← К риску",gearTitle:"Что взять",nextPlan:"Дальше: план выхода",planTitle:"План выхода",
+ planDesc:"Если вы не отметитесь, что вернулись, близкий человек получит уведомление с маршрутом и номером МЧС.",
+ name:"Ваше имя",backBy:"Вернусь до",contact:"Telegram близкого человека",save:"Сохранить план",
+ footer:"Подсказка, а не гарантия безопасности. Экстренная служба:",
+ low:"Низкий риск",medium:"Средний риск",high:"Высокий риск",
+ hint_low:"Можно идти, соблюдая обычные правила",hint_medium:"Будьте осторожны, проверьте снаряжение и время",
+ hint_high:"Лучше перенести поход или выбрать маршрут проще",
+ attention:"Внимание",why:"Почему такой риск",ml:"Лавинная опасность по ML-модели",time:"Время",
+ turnBack:"Разворачивайтесь до",dark:"Темнеет около",ret:"Вернётесь примерно",latest:"Выходите не позже",
+ required:"обязательно",missing:"Не хватает обязательного: {n}. Без этого риск выше.",allOk:"Всё обязательное собрано 👍",
+ loading:"Загружаем список…",gearErr:"Не удалось загрузить список",routesErr:"Не удалось загрузить маршруты. Сервер запущен?",
+ riskErr:"Не получилось посчитать риск",fill:"Заполните имя, время и контакт",saved:"План сохранён. Вернётесь до {t}.",
+ sendLink:"Отправьте ссылку близкому",linkHint:"Пусть откроет её и нажмёт «Start», тогда бот сможет его предупредить.",
+ imBack:"Я вернулся ✅",home:"Отлично, вы дома! Тревога отменена.",planErr:"Не удалось сохранить план",km:"км",m:"м",h:"ч",namePh:"Айгерим"},
+ky:{reviews:"Жолдогу шарттар",recentCond:"Акыркы 7 күндө кабарлашкан:",noReviews:"Азырынча пикир жок. Жакында бул жерде болдуңузбу? Шарттар тууралуу айтып бериңиз.",addReview:"Пикир калтыруу",rating:"Маршрутка баа",condLabel:"Жолдо эмне болду",yourText:"Пикириңиз (каалоо боюнча)",send:"Жөнөтүү",thanks:"Рахмат! Пикириңиз башкаларга жардам берет.",anon:"Аты белгисиз",c_ice:"Муз",c_deep_snow:"Терең кар",c_clear:"Жол таза",c_wildlife:"Жапайы жаныбарлар",c_closed:"Жол жабык",c_crowded:"Эл көп",pickRating:"Баа коюңуз",subtitle:"Кыргызстандын тоолорунда коопсуз маршрут",where:"Кайда барасыз?",date:"Күнү",start:"Чыгуу убактысы",exp:"Тоодогу тажрыйба",
+ beginner:"Жаңы баштаган",intermediate:"Кээде барам",experienced:"Тажрыйбалуу",crampons:"Бут кийимге муз үчүн шиптер бар",alone:"Жалгыз барам",
+ check:"Тобокелди текшерүү",calc:"Эсептеп жатабыз…",changeRoute:"← Маршрутту өзгөртүү",gearBtn:"Эмнелерди алуу керек",planBtn:"Жакындарыма план калтыруу",
+ toRisk:"← Тобокелге кайтуу",gearTitle:"Эмне алуу керек",nextPlan:"Андан ары: чыгуу планы",planTitle:"Чыгуу планы",
+ planDesc:"Эгер кайтып келгениңизди белгилебесеңиз, жакын адамыңыз маршрутуңуз жана ӨКМ номери менен билдирүү алат.",
+ name:"Атыңыз",backBy:"Качан кайтам",contact:"Жакын адамдын Telegram'ы",save:"Планды сактоо",
+ footer:"Бул кеңеш гана, коопсуздукка кепилдик эмес. Тез жардам:",
+ low:"Төмөн тобокел",medium:"Орточо тобокел",high:"Жогорку тобокел",
+ hint_low:"Жалпы эрежелерди сактап барсаңыз болот",hint_medium:"Этият болуңуз, жабдууларды жана убакытты текшериңиз",
+ hint_high:"Жүрүштү кийинкиге калтырыңыз же жеңилирээк маршрут тандаңыз",
+ attention:"Көңүл буруңуз",why:"Эмне үчүн мындай тобокел",ml:"ML-модель боюнча кар көчкү коркунучу",time:"Убакыт",
+ turnBack:"Артка кайтуу убактысы",dark:"Караңгы кирет",ret:"Болжолдуу кайтуу",latest:"Эң кеч чыгуу",
+ required:"милдеттүү",missing:"Милдеттүү буюмдардан {n} жетишпейт. Аларсыз тобокел жогору.",allOk:"Бардык милдеттүү буюмдар даяр 👍",
+ loading:"Тизме жүктөлүүдө…",gearErr:"Тизме жүктөлгөн жок",routesErr:"Маршруттар жүктөлгөн жок. Сервер иштеп жатабы?",
+ riskErr:"Тобокелди эсептей алган жокпуз",fill:"Атыңызды, убакытты жана байланышты толтуруңуз",saved:"План сакталды. {t} чейин кайтасыз.",
+ sendLink:"Шилтемени жакыныңызга жөнөтүңүз",linkHint:"Ал шилтемени ачып «Start» баскычын бассын, ошондо бот ага кабар бере алат.",
+ imBack:"Мен кайтып келдим ✅",home:"Абдан жакшы, үйдөсүз! Эскертүү жокко чыгарылды.",planErr:"Планды сактай алган жокпуз",km:"км",m:"м",h:"саат",namePh:"Айгерим"},
+en:{reviews:"Trail conditions",recentCond:"Reported in the last 7 days:",noReviews:"No reports yet. Been here recently? Share the conditions.",addReview:"Add a report",rating:"Route rating",condLabel:"What was on the trail",yourText:"Your report (optional)",send:"Send",thanks:"Thanks! Your report helps others.",anon:"Anonymous",c_ice:"Ice",c_deep_snow:"Deep snow",c_clear:"Trail clear",c_wildlife:"Wild animals",c_closed:"Trail closed",c_crowded:"Crowded",pickRating:"Pick a rating",subtitle:"Safe routes in the mountains of Kyrgyzstan",where:"Where are you going?",date:"Date",start:"Start at",exp:"Mountain experience",
+ beginner:"Beginner",intermediate:"Sometimes hike",experienced:"Experienced",crampons:"I have ice spikes for my boots",alone:"I'm going alone",
+ check:"Check risk",calc:"Calculating…",changeRoute:"← Change route",gearBtn:"What to take",planBtn:"Leave a plan for family",
+ toRisk:"← Back to risk",gearTitle:"What to take",nextPlan:"Next: trip plan",planTitle:"Trip plan",
+ planDesc:"If you don't check in on time, your contact gets an alert with your route and the emergency number.",
+ name:"Your name",backBy:"Back by",contact:"Your contact's Telegram",save:"Save plan",
+ footer:"Advice, not a safety guarantee. Emergency:",
+ low:"Low risk",medium:"Medium risk",high:"High risk",
+ hint_low:"OK to go, follow the usual rules",hint_medium:"Be careful, check your gear and timing",
+ hint_high:"Better postpone or choose an easier route",
+ attention:"Warning",why:"Why this risk",ml:"Avalanche danger (ML model)",time:"Timing",
+ turnBack:"Turn back by",dark:"Dark at about",ret:"Expected return",latest:"Start no later than",
+ required:"required",missing:"Missing required items: {n}. Risk is higher without them.",allOk:"All required items packed 👍",
+ loading:"Loading…",gearErr:"Couldn't load the list",routesErr:"Couldn't load routes. Is the server running?",
+ riskErr:"Couldn't calculate the risk",fill:"Fill in name, time and contact",saved:"Plan saved. Back by {t}.",
+ sendLink:"Send this link to your contact",linkHint:"Ask them to open it and tap Start so the bot can alert them.",
+ imBack:"I'm back ✅",home:"Great, you're back! Alert cancelled.",planErr:"Couldn't save the plan",km:"km",m:"m",h:"h",namePh:"Alex"}
+};
+let LANG = "ru";
+try { LANG = localStorage.getItem("lang") || (navigator.language || "ru").slice(0,2); } catch(e){}
+if (!I18N[LANG]) LANG = (LANG === "kg" ? "ky" : "ru");
+const T = (k, vars={}) => (I18N[LANG][k] || I18N.ru[k] || k).replace(/\{(\w+)\}/g, (_, v) => vars[v] ?? "");
+const rname = r => (LANG !== "ru" && r["name_" + LANG]) || r.name;
+
+function applyLang(){
+  document.documentElement.lang = LANG;
+  document.querySelectorAll("[data-i18n]").forEach(el => el.textContent = T(el.dataset.i18n));
+  document.querySelectorAll("[data-lang]").forEach(b => b.classList.toggle("on", b.dataset.lang === LANG));
+  $("#pname").placeholder = T("namePh");
+  renderRoutes();
+  if (lastRisk && $("#s-risk").classList.contains("active")) $("#go-risk").click();
+  if ($("#s-gear").classList.contains("active")) loadGear();
+}
+document.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => {
+  LANG = b.dataset.lang; try { localStorage.setItem("lang", LANG); } catch(e){}
+  applyLang();
+});
+let routes = [], selected = null, lastRisk = null, map, markers = {};
+
+function show(id){
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === id));
+  const n = ["s-route","s-risk","s-gear","s-plan"].indexOf(id);
+  document.querySelectorAll(".steps span").forEach((s,i) => s.classList.toggle("on", i <= n));
+  window.scrollTo(0,0);
+  if (id === "s-gear") loadGear();
+}
+document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => show(b.dataset.go));
+
+function body(){
+  return {route_id: selected.id, date: $("#date").value, start_time: $("#start").value,
+          experience: $("#exp").value, has_crampons: $("#crampons").checked, alone: $("#alone").checked, lang: LANG};
+}
+async function post(path, data){
+  const r = await fetch(API + path, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(data)});
+  if (!r.ok) throw new Error((await r.json().catch(()=>({}))).detail || r.status);
+  return r.json();
+}
+
+// --- screen 1: routes + map -------------------------------------------------
+function renderRoutes(){
+  if (!routes.length) return;
+  $("#routes").innerHTML = routes.map(r => `
+    <button class="route" data-id="${esc(r.id)}">
+      <span>${esc(rname(r))}<small>${r.distance_km} ${T("km")} · +${r.gain_m} ${T("m")} · ~${r.up_h + r.down_h} ${T("h")}</small></span>
+      <span class="avg" data-avg="${esc(r.id)}">${r._avg ? `★ ${r._avg}` : ""} ›</span>
+    </button>`).join("");
+  document.querySelectorAll(".route").forEach(b => b.onclick = () => selectRoute(b.dataset.id));
+  if (selected) document.querySelectorAll(".route").forEach(b => b.classList.toggle("sel", b.dataset.id === selected.id));
+  Object.entries(markers).forEach(([id, mk]) => mk.setTooltipContent(rname(routes.find(r => r.id === id))));
+}
+function selectRoute(id){
+  selected = routes.find(r => r.id === id);
+  document.querySelectorAll(".route").forEach(b => b.classList.toggle("sel", b.dataset.id === id));
+  if (map && selected) map.setView(selected.start, 12);
+}
+async function init(){
+  const today = new Date(), max = new Date(); max.setDate(today.getDate() + 5);
+  const iso = d => d.toISOString().slice(0,10);
+  $("#date").value = iso(today); $("#date").min = iso(today); $("#date").max = iso(max);
+  if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) $("#pname").value = tg.initDataUnsafe.user.first_name || "";
+
+  try { routes = await (await fetch(API + "/routes")).json(); }
+  catch(e){ $("#route-err").innerHTML = `<div class="notice err">${T("routesErr")}</div>`; return; }
+
+  renderRoutes();
+  routes.forEach(async r => {           // average rating next to each route
+    try { const d = await (await fetch(`${API}/reviews/${r.id}`)).json(); r._avg = d.avg_rating; renderRoutes(); } catch(e){}
+  });
+
+  if (window.L){
+    map = L.map("map", {zoomControl:false, attributionControl:true}).setView([42.55, 74.75], 9);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:17, attribution:"© OpenStreetMap"}).addTo(map);
+    routes.forEach(r => { markers[r.id] = L.marker(r.start).addTo(map).bindTooltip(rname(r)).on("click", () => selectRoute(r.id)); });
+  } else { $("#map").style.display = "none"; }
+  selectRoute(routes[0].id);
+}
+applyLang();
+
+$("#go-risk").onclick = async () => {
+  if (!selected) return;
+  const b = $("#go-risk"); b.disabled = true; b.innerHTML = `<span class="spinner"></span>${T("calc")}`;
+  $("#route-err").innerHTML = "";
+  try { lastRisk = await post("/risk", body()); renderRisk(lastRisk); show("s-risk"); loadReviews(); }
+  catch(e){ $("#route-err").innerHTML = `<div class="notice err">${T("riskErr")}: ${esc(e.message)}</div>`; }
+  finally { b.disabled = false; b.textContent = T("check"); }
+};
+
+// --- screen 2: risk -----------------------------------------------------------
+function renderRisk(r){
+  const lv = r.level || "medium";
+  const list = (arr, cls) => arr && arr.length ? `<ul class="clean ${cls}">${arr.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
+  $("#risk").innerHTML = `
+    <div class="verdict ${lv}">
+      <div class="light"><i></i><i></i><i></i></div>
+      <div><b>${T(lv)}</b><span>${T("hint_" + lv)}</span></div>
+    </div>
+    ${r.warnings && r.warnings.length ? `<div class="card"><h3>${T("attention")}</h3>${list(r.warnings,"warn")}</div>` : ""}
+    <div class="card"><h3>${T("why")}</h3>${list(r.reasons,"reasons")}
+      ${r.avalanche_level ? `<div class="meta">${T("ml")}: ${esc(T(r.avalanche_level).toLowerCase())} (${r.avalanche_score})</div>` : ""}
+    </div>
+    <div class="card"><h3>${T("time")}</h3>
+      <div class="times">
+        <div class="key"><small>${T("turnBack")}</small><b>${esc(r.turn_back_time)}</b></div>
+        <div><small>${T("dark")}</small><b>${esc(r.dark_at)}</b></div>
+        <div><small>${T("ret")}</small><b>${esc(r.expected_return)}</b></div>
+        <div><small>${T("latest")}</small><b>${esc(r.latest_start)}</b></div>
+      </div>
+    </div>
+    <div class="meta">${esc(r.route)} · ${esc($("#date").value)}</div>`;
+  $("#pback").value = r.expected_return;
+}
+
+// --- reviews (trail reports) ----------------------------------------------
+const CONDS = ["ice","deep_snow","wildlife","closed","crowded","clear"];
+const stars = n => "★".repeat(n) + "☆".repeat(5 - n);
+async function loadReviews(){
+  if (!selected) return;
+  let d;
+  try { d = await (await fetch(`${API}/reviews/${selected.id}`)).json(); }
+  catch(e){ $("#reviews").style.display = "none"; return; }
+  $("#reviews").style.display = "";
+  const recent = Object.entries(d.recent_conditions || {});
+  $("#reviews").innerHTML = `
+    <h3>${T("reviews")}${d.avg_rating ? ` · <span class="stars">★</span> ${d.avg_rating} (${d.count})` : ""}</h3>
+    ${recent.length ? `<div style="font-size:14px">${T("recentCond")}</div>
+      <div class="chips">${recent.map(([c,n]) => `<span class="chip ${c === "clear" ? "good" : "bad"}">${T("c_" + c)} × ${n}</span>`).join("")}</div>` : ""}
+    ${d.reviews.length ? d.reviews.slice(0,3).map(r => `
+      <div class="rev"><span class="stars">${stars(r.rating)}</span>
+        ${r.conditions.length ? `<div class="chips">${r.conditions.map(c => `<span class="chip ${c === "clear" ? "good" : "bad"}">${T("c_" + c)}</span>`).join("")}</div>` : ""}
+        ${r.text ? `<div>${esc(r.text)}</div>` : ""}
+        <div class="who">${esc(r.author || T("anon"))} · ${esc(r.created.replace("T"," "))}</div></div>`).join("")
+      : `<p style="font-size:14px;color:var(--muted);margin:4px 0">${T("noReviews")}</p>`}
+    <div id="rev-form"><button class="btn ghost" id="rev-open">${T("addReview")}</button></div>`;
+  $("#rev-open").onclick = reviewForm;
+}
+function reviewForm(){
+  let rating = 0; const picked = new Set();
+  $("#rev-form").innerHTML = `
+    <label>${T("rating")}</label>
+    <div class="starpick">${[1,2,3,4,5].map(i => `<button data-s="${i}" aria-label="${i}">★</button>`).join("")}</div>
+    <label>${T("condLabel")}</label>
+    <div class="chips">${CONDS.map(c => `<button class="chip" data-c="${c}">${T("c_" + c)}</button>`).join("")}</div>
+    <label for="rev-text">${T("yourText")}</label><textarea id="rev-text" maxlength="500"></textarea>
+    <button class="btn primary" id="rev-send">${T("send")}</button><div id="rev-msg"></div>`;
+  document.querySelectorAll(".starpick button").forEach(b => b.onclick = () => {
+    rating = +b.dataset.s;
+    document.querySelectorAll(".starpick button").forEach(x => x.classList.toggle("on", +x.dataset.s <= rating));
+  });
+  document.querySelectorAll("#rev-form .chip").forEach(b => b.onclick = () => {
+    picked.has(b.dataset.c) ? picked.delete(b.dataset.c) : picked.add(b.dataset.c);
+    b.classList.toggle("on");
+  });
+  $("#rev-send").onclick = async () => {
+    if (!rating){ $("#rev-msg").innerHTML = `<div class="notice err">${T("pickRating")}</div>`; return; }
+    await post("/reviews", {route_id: selected.id, rating, conditions: [...picked],
+                            text: $("#rev-text").value, author: $("#pname").value.trim()});
+    await loadReviews();
+    $("#rev-form").innerHTML = `<div class="notice ok">${T("thanks")}</div>`;
+  };
+}
+
+// --- screen 3: gear -----------------------------------------------------------
+async function loadGear(){
+  $("#gear").innerHTML = `<li>${T("loading")}</li>`;
+  try {
+    const g = await post("/checklist", body());
+    $("#gear").innerHTML = g.items.map((it,i) => `
+      <li><input type="checkbox" id="g${i}" data-req="${it.required}">
+        <label for="g${i}" style="margin:0;color:inherit;font-size:15px">${esc(it.item)}${it.required ? `<span class="tag">${T("required")}</span>` : ""}
+        <small>${esc(it.why)}</small></label></li>`).join("");
+    document.querySelectorAll("#gear input").forEach(c => c.onchange = gearNote);
+    gearNote();
+  } catch(e){ $("#gear").innerHTML = `<li>${T("gearErr")}</li>`; }
+}
+function gearNote(){
+  const miss = [...document.querySelectorAll('#gear input[data-req="true"]')].filter(c => !c.checked).length;
+  $("#gear-note").innerHTML = miss
+    ? `<div class="notice err">${T("missing", {n: miss})}</div>`
+    : `<div class="notice ok">${T("allOk")}</div>`;
+}
+
+// --- screen 4: plan -----------------------------------------------------------
+$("#save-plan").onclick = async () => {
+  const name = $("#pname").value.trim(), contact = $("#pcontact").value.trim(), back = $("#pback").value;
+  if (!name || !contact || !back){ $("#plan-done").innerHTML = `<div class="notice err">${T("fill")}</div>`; return; }
+  try {
+    const p = await post("/plan", {route_id: selected.id, hiker_name: name,
+                                   return_by: `${$("#date").value}T${back}:00`, contact_telegram: contact});
+    const link = p.contact_link || "";
+    $("#plan-form").style.display = "none";
+    $("#plan-done").innerHTML = `
+      <div class="notice ok">${T("saved", {t: esc(back)})}</div>
+      ${link ? `<div class="card"><h3>${T("sendLink")}</h3><div class="share">${esc(link)}</div>
+        <p class="meta">${T("linkHint")}</p></div>` : ""}
+      <button class="btn done" id="checkin">${T("imBack")}</button>`;
+    $("#checkin").onclick = async () => {
+      await post(`/checkin/${p.plan_id}`, {});
+      $("#plan-done").innerHTML = `<div class="notice ok">${T("home")}</div>`;
+    };
+  } catch(e){ $("#plan-done").innerHTML = `<div class="notice err">${T("planErr")}: ${esc(e.message)}</div>`; }
+};
+
+init();
+</script>
+</body>
+</html>
