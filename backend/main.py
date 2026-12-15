@@ -162,9 +162,14 @@ def route_name(route: dict, lang: str) -> str:
     return route.get(f"name_{lang}", route["name"]) if lang != "ru" else route["name"]
 
 
+GEAR_GROUP = {"warm": "clothing", "windproof": "clothing", "gaiters": "clothing",
+              "water": "food", "food": "food", "thermos": "food"}       # the rest: "safety"
+
+
 def gear(key: str, lang: str, required: bool, **fmt) -> dict:
     item, why = GEAR[key][lang]
-    return {"item": item, "why": why.format(**fmt), "required": required}
+    return {"key": key, "item": item, "why": why.format(**fmt), "required": required,
+            "group": GEAR_GROUP.get(key, "safety")}
 
 
 def find_route(route_id: str) -> dict:
