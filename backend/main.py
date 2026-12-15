@@ -159,7 +159,20 @@ class CustomRoute(BaseModel):
     difficulty: str = "moderate"
 
 
-KG_BOUNDS = (39.1, 43.4, 69.2, 80.4)          # lat min, lat max, lon min, lon max
+# Simplified Kyrgyzstan border (lat, lon). A plain box let in Almaty, Andijan, Kashgar.
+KG_BORDER = [(42.25,70.95),(42.55,71.15),(42.65,71.9),(42.78,73.4),(42.98,73.9),(43.02,74.5),(42.97,74.9),(42.9,75.3),(42.93,75.8),(42.98,76.5),(42.98,77.2),(42.95,78.0),(42.85,78.9),(42.65,79.6),(42.32,80.28),(42.0,80.22),(41.75,79.5),(41.35,78.5),(41.05,77.6),(40.9,76.8),(40.6,75.9),(40.6,75.6),(40.45,75.0),(40.25,74.6),(39.9,74.0),(39.55,73.8),(39.35,73.6),(39.25,73.0),(39.22,72.85),(39.35,72.4),(39.4,72.0),(39.45,71.2),(39.55,70.6),(39.6,70.0),(39.75,69.5),(39.9,69.25),(40.05,69.4),(40.0,70.0),(39.98,70.5),(40.15,70.9),(40.2,71.4),(40.25,71.8),(40.35,72.3),(40.6,72.45),(40.8,72.65),(41.0,72.5),(41.2,72.05),(41.35,71.6),(41.25,71.1),(41.35,70.7),(41.55,70.3),(41.9,70.35),(42.1,70.7)]
+
+
+def in_kg(lat: float, lon: float) -> bool:
+    inside = False
+    for i in range(len(KG_BORDER)):
+        y1, x1 = KG_BORDER[i]
+        y2, x2 = KG_BORDER[i - 1]
+        if (y1 > lat) != (y2 > lat) and lon < (x2 - x1) * (lat - y1) / (y2 - y1) + x1:
+            inside = not inside
+    return inside
+
+
 CUSTOM_NAME = {"ru": "Свой маршрут", "ky": "Өз маршрутум", "en": "Custom route"}
 
 
@@ -238,7 +251,7 @@ def gear(key: str, lang: str, required: bool, **fmt) -> dict:
 
 def custom_route(c: CustomRoute) -> dict:
     for lat, lon in (c.start, c.end):
-        if not (KG_BOUNDS[0] <= lat <= KG_BOUNDS[1] and KG_BOUNDS[2] <= lon <= KG_BOUNDS[3]):
+        if not in_kg(lat, lon):
             raise HTTPException(422, "Point is outside Kyrgyzstan")
     if not (0 < c.distance_km <= 150 and 0 < c.up_h <= 72 and 0 < c.down_h <= 72):
         raise HTTPException(422, "Route numbers out of range")

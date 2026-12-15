@@ -149,8 +149,10 @@ class Bot:
             return
 
         text = msg.get("text", "")
-        if not text.startswith("/start"):
+        if not text:
             return
+        if not text.startswith("/start"):                       # any other text: show the welcome + app button
+            text = "/start"
         arg = text.split(maxsplit=1)[1] if " " in text else ""
         kind, _, num = arg.partition("_")
         if kind in ("plan", "hike") and num.isdigit():
@@ -235,7 +237,18 @@ class Bot:
         if p.get("contact_chat_id"):
             self.send(p["contact_chat_id"], t("home_contact", p["lang"], **args))
 
+    def setup_menu(self):
+        """A permanent 'Safe Trail' button next to the message box, so nobody has to type /start."""
+        try:
+            self.call("setMyCommands", commands=[{"command": "start", "description": "Safe Trail KG"}])
+            if self.web_url.startswith("https://"):
+                self.call("setChatMenuButton", menu_button={"type": "web_app", "text": "Safe Trail",
+                                                            "web_app": {"url": self.web_url}})
+        except Exception as e:                                      # noqa: BLE001
+            print("Bot menu setup failed:", e)
+
     def start(self):
+        self.setup_menu()
         threading.Thread(target=self.poll, daemon=True).start()
         threading.Thread(target=self.watch, daemon=True).start()
         print(f"Telegram bot @{self.username} is running")
