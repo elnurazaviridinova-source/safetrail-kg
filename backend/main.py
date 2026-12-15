@@ -27,7 +27,6 @@ import threading
 import time
 from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
-from functools import lru_cache
 from pathlib import Path
 from typing import Optional
 
@@ -50,7 +49,8 @@ if ENV_FILE.exists():
 
 from bot import Bot, now_kg  # noqa: E402
 try:
-    from predict import level_of, personal_risk, predict_for_point   # real model
+    from config import ALL_POINTS
+    from predict import level_of, personal_risk, predict_for_location, predict_for_point   # real model
     MODEL_READY = (ROOT / "ml" / "model.pkl").exists()
 except Exception as e:                                                  # noqa: BLE001
     print("Model not loaded, using stub:", e)
@@ -83,7 +83,13 @@ TEXT = {
     "dark":       {"ru": "Вы вернётесь после темноты ({ret}, темнеет около {dark}). Выходите не позже {ls}",
                    "ky": "Караңгы киргенден кийин кайтасыз ({ret}, караңгы {dark} чамасында). {ls} кечиктирбей чыгыңыз",
                    "en": "You will be back after dark ({ret}, dark at about {dark}). Start no later than {ls}"},
+    "too_long":   {"ru": "Маршрут слишком длинный для одного дня (~{h:.0f} ч при светлом времени до {dark}). Выберите цель ближе или планируйте ночёвку",
+                   "ky": "Маршрут бир күнгө өтө узун (~{h:.0f} саат, жарык {dark} чейин). Жакыныраак максат тандаңыз же түнөп калууну пландаңыз",
+                   "en": "Too long for a day hike (~{h:.0f} h, daylight until {dark}). Pick a closer goal or plan an overnight trip"},
     "stub":       {"ru": "Заглушка: модель не загружена", "ky": "Убактылуу: модель жүктөлгөн жок", "en": "Stub: model not loaded"},
+    "no_weather": {"ru": "прогноз погоды временно недоступен — риск оценён по времени, темноте и опыту",
+                   "ky": "аба ырайы убактылуу жеткиликсиз — тобокел убакыт, караңгылык жана тажрыйба боюнча бааланды",
+                   "en": "weather forecast temporarily unavailable — risk based on timing, darkness and experience"},
 }
 
 # item key -> {lang: (item, why)}
@@ -135,14 +141,34 @@ GEAR = {
 BOT = None                      # Telegram bot, started if TELEGRAM_TOKEN is set
 
 
+class CustomRoute(BaseModel):
+    """A route the user drew on the map: start A, goal B. Numbers are computed in the app
+    (straight line x1.3, elevations from Open-Meteo, Naismith's rule) and are approximate."""
+    start: list[float]                        # [lat, lon]
+    end: list[float]
+    elev_start: float = 0
+    elev_end: float = 0
+    distance_km: float
+    gain_m: float
+    up_h: float
+    down_h: float
+    difficulty: str = "moderate"
+
+
+KG_BOUNDS = (39.1, 43.4, 69.2, 80.4)          # lat min, lat max, lon min, lon max
+CUSTOM_NAME = {"ru": "Свой маршрут", "ky": "Өз маршрутум", "en": "Custom route"}
+
+
 class RiskRequest(BaseModel):
     route_id: str
+    custom: Optional[CustomRoute] = None      # when route_id == "custom"
     date: date
     start_time: str = "09:00"                 # "HH:MM"
     experience: str = "beginner"              # beginner | intermediate | experienced
     has_crampons: Optional[bool] = None       # None = not answered yet
     alone: bool = False
     lang: str = "ru"                          # ru | ky | en
+    forecast: Optional[dict] = None           # raw Open-Meteo forecast fetched by the browser
 
 
 class ReviewRequest(BaseModel):
@@ -168,11 +194,16 @@ def db():
         contact_telegram TEXT, lang TEXT DEFAULT 'ru', checked_in INTEGER DEFAULT 0,
         contact_chat_id INTEGER, hiker_chat_id INTEGER, last_lat REAL, last_lon REAL, last_time TEXT,
         reminded INTEGER DEFAULT 0, alerted INTEGER DEFAULT 0, created TEXT)""")
+    try:                                    # databases created before custom routes existed
+        con.execute("ALTER TABLE plans ADD COLUMN route_json TEXT")
+    except sqlite3.OperationalError:
+        pass
     return con
 
 
 class PlanRequest(BaseModel):
     route_id: str
+    custom: Optional[CustomRoute] = None
     hiker_name: str
     return_by: datetime                       # local Bishkek time, e.g. 2026-12-16T17:30:00
     contact_telegram: str = ""                # @username (for display; the contact joins via the link)
@@ -186,6 +217,8 @@ def lang_of(req) -> str:
 
 
 def route_name(route: dict, lang: str) -> str:
+    if route.get("id") == "custom":
+        return CUSTOM_NAME.get(lang, CUSTOM_NAME["ru"])
     return route.get(f"name_{lang}", route["name"]) if lang != "ru" else route["name"]
 
 
@@ -197,6 +230,35 @@ def gear(key: str, lang: str, required: bool, **fmt) -> dict:
     item, why = GEAR[key][lang]
     return {"key": key, "item": item, "why": why.format(**fmt), "required": required,
             "group": GEAR_GROUP.get(key, "safety")}
+
+
+def custom_route(c: CustomRoute) -> dict:
+    for lat, lon in (c.start, c.end):
+        if not (KG_BOUNDS[0] <= lat <= KG_BOUNDS[1] and KG_BOUNDS[2] <= lon <= KG_BOUNDS[3]):
+            raise HTTPException(422, "Point is outside Kyrgyzstan")
+    if not (0 < c.distance_km <= 60 and 0 < c.up_h <= 24 and 0 < c.down_h <= 24):
+        raise HTTPException(422, "Route numbers out of range")
+    return {"id": "custom", "name": CUSTOM_NAME["ru"], "start": c.start, "end": c.end,
+            "distance_km": round(c.distance_km, 1), "gain_m": round(c.gain_m), "up_h": c.up_h, "down_h": c.down_h,
+            "difficulty": c.difficulty if c.difficulty in ("easy", "moderate", "hard") else "moderate",
+            "point": None, "model_point": {"lat": c.end[0], "lon": c.end[1],
+                                           "elevation": max(c.elev_end, c.elev_start, 1500)}}
+
+
+def route_of(req) -> dict:
+    """Known route by id, or the custom route sent by the app."""
+    if req.route_id == "custom":
+        if not req.custom:
+            raise HTTPException(422, "Custom route needs start and end points")
+        return custom_route(req.custom)
+    return find_route(req.route_id)
+
+
+def plan_route(plan: dict) -> dict:
+    """Route of a saved plan (used by the bot)."""
+    if plan.get("route_json"):
+        return json.loads(plan["route_json"])
+    return find_route(plan["route_id"])
 
 
 def find_route(route_id: str) -> dict:
@@ -235,13 +297,21 @@ def timing(route: dict, req: RiskRequest) -> dict:
         "expected_return": finish.strftime("%H:%M"),
         "back_after_dark": finish > dark,
         "latest_start": (dark - timedelta(hours=up + down)).strftime("%H:%M"),
+        "too_long": dark - timedelta(hours=up + down) < datetime.combine(req.date, datetime.min.time()) + timedelta(hours=6),
+        "total_h": round(up + down, 1),
     }
 
 
-@lru_cache(maxsize=128)
-def weather_risk(point: str, day: str, lang: str = "ru") -> dict:
-    """Cached: the forecast is fetched once per point, day and language."""
-    return predict_for_point(point, day, lang=lang)
+def weather_risk(route: dict, day: str, lang: str = "ru", forecast: Optional[dict] = None) -> Optional[dict]:
+    """ML avalanche risk + weather for a route. Returns None if no forecast can be obtained."""
+    try:
+        if route.get("point"):
+            return predict_for_point(route["point"], day, lang=lang, forecast_json=forecast)
+        mp = route["model_point"]
+        return predict_for_location(mp["lat"], mp["lon"], mp["elevation"], day, lang=lang, forecast_json=forecast)
+    except Exception as e:                                          # noqa: BLE001
+        print("Weather/model unavailable:", e)
+        return None
 
 
 def safety_warnings(weather: dict, t: dict, lang: str) -> list[str]:
@@ -251,7 +321,9 @@ def safety_warnings(weather: dict, t: dict, lang: str) -> list[str]:
         w.append(TEXT["wind"][lang].format(g=gust))
     if weather.get("tmin", 0) <= SEVERE_COLD_C:
         w.append(TEXT["cold"][lang].format(t=weather["tmin"]))
-    if t["back_after_dark"]:
+    if t.get("too_long"):
+        w.append(TEXT["too_long"][lang].format(h=t["total_h"], dark=t["dark_at"]))
+    elif t["back_after_dark"]:
         w.append(TEXT["dark"][lang].format(ret=t["expected_return"], dark=t["dark_at"], ls=t["latest_start"]))
     return w
 
@@ -259,12 +331,17 @@ def safety_warnings(weather: dict, t: dict, lang: str) -> list[str]:
 # --- endpoints ----------------------------------------------------------------
 @app.get("/routes")
 def get_routes():
-    return ROUTES
+    """Routes + the model weather point, so the browser can fetch the forecast itself."""
+    out = []
+    for r in ROUTES:
+        mp = ALL_POINTS.get(r["point"]) if MODEL_READY else None
+        out.append({**r, "model_point": {k: mp[k] for k in ("lat", "lon", "elevation")} if mp else None})
+    return out
 
 
 @app.post("/risk")
 def get_risk(req: RiskRequest):
-    route = find_route(req.route_id)
+    route = route_of(req)
     lang = lang_of(req)
     t = timing(route, req)
 
@@ -274,7 +351,10 @@ def get_risk(req: RiskRequest):
                 "level": "low" if score < 0.3 else "medium" if score < 0.6 else "high",
                 "reasons": [TEXT["stub"][lang]], "warnings": [], **t}
 
-    r = weather_risk(route["point"], req.date.isoformat(), lang)
+    r = weather_risk(route, req.date.isoformat(), lang, req.forecast)
+    if r is None:                     # no forecast: stay cautious, use timing/experience rules only
+        r = {"score": 0.3, "level": "medium", "reasons": [TEXT["no_weather"][lang]], "weather": {},
+             "unavailable": True}
     p = personal_risk(r["score"], experience=req.experience,
                       has_crampons=True if req.has_crampons is None else req.has_crampons,
                       back_after_sunset=t["back_after_dark"], alone=req.alone)
@@ -294,8 +374,8 @@ def get_risk(req: RiskRequest):
         "route": route_name(route, lang),
         "score": round(score, 2),
         "level": level_of(score),
-        "avalanche_score": r["score"],          # from the ML model
-        "avalanche_level": r["level"],
+        "avalanche_score": None if r.get("unavailable") else r["score"],     # from the ML model
+        "avalanche_level": None if r.get("unavailable") else r["level"],
         "reasons": reasons,
         "warnings": warnings,                   # wind, cold, darkness
         "weather": r["weather"],
@@ -307,10 +387,11 @@ def get_risk(req: RiskRequest):
 @app.post("/checklist")
 def get_checklist(req: RiskRequest):
     """Gear list for this route and day. 'required' items raise the risk if missing."""
-    route = find_route(req.route_id)
+    route = route_of(req)
     lang = lang_of(req)
     t = timing(route, req)
-    weather = weather_risk(route["point"], req.date.isoformat(), lang)["weather"] if MODEL_READY else {}
+    r = weather_risk(route, req.date.isoformat(), lang, req.forecast) if MODEL_READY else None
+    weather = r["weather"] if r else {}
     snow = weather.get("snow_past72", 0) + weather.get("snow_next48", 0)
     tmin = weather.get("tmin", 0)
     gust = weather.get("gust_max", weather.get("gust_win5", 0))
@@ -366,13 +447,14 @@ def add_review(req: ReviewRequest):
 
 @app.post("/plan")
 def create_plan(req: PlanRequest):
-    find_route(req.route_id)
+    route = route_of(req)
     with db() as con:
-        cur = con.execute("INSERT INTO plans (route_id, hiker_name, return_by, contact_telegram, lang, hiker_chat_id, created) "
-                          "VALUES (?,?,?,?,?,?,?)",
+        cur = con.execute("INSERT INTO plans (route_id, hiker_name, return_by, contact_telegram, lang, hiker_chat_id, created, route_json) "
+                          "VALUES (?,?,?,?,?,?,?,?)",
                           (req.route_id, req.hiker_name.strip()[:40], req.return_by.replace(tzinfo=None).isoformat(timespec="seconds"),
                            req.contact_telegram.strip()[:64], lang_of(req), req.hiker_chat_id,
-                           now_kg().isoformat(timespec="seconds")))
+                           now_kg().isoformat(timespec="seconds"),
+                           json.dumps(route, ensure_ascii=False) if route["id"] == "custom" else None))
         plan_id = cur.lastrowid
     links = {}
     if BOT:
@@ -416,7 +498,7 @@ def start_bot():
         print("TELEGRAM_TOKEN not set: bot is off (create backend/.env)")
         return
     try:
-        BOT = Bot(token, db, find_route, route_name, do_checkin, os.environ.get("WEB_URL", ""),
+        BOT = Bot(token, db, plan_route, route_name, do_checkin, os.environ.get("WEB_URL", ""),
                   grace_min=int(os.environ.get("ALERT_GRACE_MIN", "30")))
         BOT.start()
     except Exception as e:                                          # noqa: BLE001

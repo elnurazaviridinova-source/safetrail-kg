@@ -78,9 +78,9 @@ def map_url(lat, lon):
 
 
 class Bot:
-    def __init__(self, token: str, db, find_route, route_name, on_checkin, web_url: str = "", grace_min: int = 30):
+    def __init__(self, token: str, db, plan_route, route_name, on_checkin, web_url: str = "", grace_min: int = 30):
         self.api = f"https://api.telegram.org/bot{token}/"
-        self.db, self.find_route, self.route_name, self.on_checkin = db, find_route, route_name, on_checkin
+        self.db, self.plan_route, self.route_name, self.on_checkin = db, plan_route, route_name, on_checkin
         self.web_url = web_url
         self.grace = timedelta(minutes=grace_min)       # people are often a bit late: wait before alarming
         self.username = self.call("getMe")["username"]
@@ -117,7 +117,7 @@ class Bot:
             con.execute(f"UPDATE plans SET {cols} WHERE id=?", (*fields.values(), plan_id))
 
     def plan_text_args(self, p):
-        route = self.find_route(p["route_id"])
+        route = self.plan_route(p)
         back = datetime.fromisoformat(p["return_by"])
         return {"name": p["hiker_name"], "route": self.route_name(route, p["lang"]),
                 "date": back.strftime("%d.%m"), "back": back.strftime("%H:%M")}
@@ -214,7 +214,7 @@ class Bot:
     def alert(self, p, now):
         args = self.plan_text_args(p)
         late = int((now - datetime.fromisoformat(p["return_by"])).total_seconds() // 60)
-        route = self.find_route(p["route_id"])
+        route = self.plan_route(p)
         if p.get("last_lat") is not None:
             lat, lon = p["last_lat"], p["last_lon"]
             point = t("last_point", p["lang"], t=p["last_time"][11:16], url=map_url(lat, lon))
