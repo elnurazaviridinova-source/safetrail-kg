@@ -24,14 +24,14 @@ ALL_FEATURES = [
 ]
 
 REASON_TEXT = {
-    "snow_past72":  {"en": "{v:.0f} mm of snow (water) in the last 3 days", "ru": "снегопад за 3 дня: {v:.0f} мм осадков"},
-    "snow_next48":  {"en": "{v:.0f} mm of snow (water) expected in 2 days",  "ru": "ожидается снег: {v:.0f} мм осадков за 2 дня"},
-    "snow_win5":    {"en": "heavy snow around this day: {v:.0f} mm",        "ru": "сильный снег в эти дни: {v:.0f} мм осадков"},
-    "snowfall_win5": {"en": "{v:.0f} cm of new snow around this day",       "ru": "{v:.0f} см свежего снега в эти дни"},
-    "precip_win5":  {"en": "{v:.0f} mm of precipitation around this day",   "ru": "{v:.0f} мм осадков в эти дни"},
-    "depth_chg3":   {"en": "snowpack grew by {v:.2f} m in 3 days",          "ru": "покров вырос на {v:.2f} м за 3 дня"},
-    "gust_win5":    {"en": "wind gusts up to {v:.0f} km/h",                 "ru": "порывы ветра до {v:.0f} км/ч"},
-    "warm_next2":   {"en": "warming of {v:+.0f}°C expected",                "ru": "ожидается потепление на {v:+.0f}°C"},
+    "snow_past72":  {"en": "{v:.0f} mm of snow (water) in the last 3 days", "ru": "снегопад за 3 дня: {v:.0f} мм осадков", "ky": "3 күндө кар: {v:.0f} мм жаан-чачын"},
+    "snow_next48":  {"en": "{v:.0f} mm of snow (water) expected in 2 days",  "ru": "ожидается снег: {v:.0f} мм осадков за 2 дня", "ky": "кар күтүлүүдө: 2 күндө {v:.0f} мм жаан-чачын"},
+    "snow_win5":    {"en": "heavy snow around this day: {v:.0f} mm",        "ru": "сильный снег в эти дни: {v:.0f} мм осадков", "ky": "ушул күндөрү катуу кар: {v:.0f} мм жаан-чачын"},
+    "snowfall_win5": {"en": "{v:.0f} cm of new snow around this day",       "ru": "{v:.0f} см свежего снега в эти дни", "ky": "ушул күндөрү {v:.0f} см жаңы кар"},
+    "precip_win5":  {"en": "{v:.0f} mm of precipitation around this day",   "ru": "{v:.0f} мм осадков в эти дни", "ky": "ушул күндөрү {v:.0f} мм жаан-чачын"},
+    "depth_chg3":   {"en": "snowpack grew by {v:.2f} m in 3 days",          "ru": "покров вырос на {v:.2f} м за 3 дня", "ky": "кар катмары 3 күндө {v:.2f} м өстү"},
+    "gust_win5":    {"en": "wind gusts up to {v:.0f} km/h",                 "ru": "порывы ветра до {v:.0f} км/ч", "ky": "шамал {v:.0f} км/саатка чейин"},
+    "warm_next2":   {"en": "warming of {v:+.0f}°C expected",                "ru": "ожидается потепление на {v:+.0f}°C", "ky": "{v:+.0f}°C жылуулук күтүлүүдө"},
 }
 
 

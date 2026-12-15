@@ -84,7 +84,8 @@ def predict_from_weather(daily: pd.DataFrame, target_date, lang="en") -> dict:
     reasons = explain(row, lang) if score >= 0.3 else []
     if not reasons:
         reasons = [{"en": "no heavy snowfall or sudden warming expected",
-                    "ru": "сильного снегопада и резкого потепления не ожидается"}[lang]]
+                    "ru": "сильного снегопада и резкого потепления не ожидается",
+                    "ky": "катуу кар жана кескин жылуулук күтүлбөйт"}[lang]]
     return {
         "date": str(pd.Timestamp(target_date).date()),
         "score": round(score, 2),
