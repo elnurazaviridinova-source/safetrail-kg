@@ -284,7 +284,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 const I18N = {
-ru:{emergency:"SOS",eyebrow1:"Планируйте безопасно",h1a:"Горы Кыргызстана —",h1b:"без лишнего риска",
+ru:{newPlan:"+ Новый план",shareTg:"📤 Отправить в Telegram",copy:"Копировать",copied:"Скопировано ✓",connectMe:"📍 Подключить мой Telegram",connectHint:"Чтобы делиться геопозицией и отметиться кнопкой «Я вернулся» прямо в боте.",shareText:"Я иду в горы. Нажми «Start», чтобы бот предупредил тебя, если я не вернусь вовремя.",emergency:"SOS",eyebrow1:"Планируйте безопасно",h1a:"Горы Кыргызстана —",h1b:"без лишнего риска",
  lead:"Риск маршрута на сегодня, что взять с собой и тревога близким, если вы не вернулись.",
  date:"Дата",start:"Выход в",exp:"Опыт в горах",beginner:"Новичок",intermediate:"Хожу иногда",experienced:"Опытный",
  crampons:"Есть шипы на обувь для льда",alone:"Иду один",check:"Проверить риск",calc:"Считаем риск…",
@@ -320,7 +320,7 @@ ru:{emergency:"SOS",eyebrow1:"Планируйте безопасно",h1a:"Го
  routesErr:"Не удалось загрузить маршруты. Сервер запущен?",riskErr:"Не получилось посчитать риск",
  dangerSmall:"Экстренная служба · Кыргызстан",danger:"В опасности? Звоните 112",call:"Позвонить",
  footer:"Подсказка, а не гарантия безопасности. Всегда оценивайте условия на месте.",namePh:"Айгерим"},
-ky:{emergency:"SOS",eyebrow1:"Коопсуз пландаңыз",h1a:"Кыргызстандын тоолору —",h1b:"ашыкча тобокелсиз",
+ky:{newPlan:"+ Жаңы план",shareTg:"📤 Telegram аркылуу жөнөтүү",copy:"Көчүрүү",copied:"Көчүрүлдү ✓",connectMe:"📍 Менин Telegram'ымды туташтыруу",connectHint:"Геопозицияны бөлүшүү жана боттон «Мен кайтып келдим» баскычын басуу үчүн.",shareText:"Мен тоого барам. Убагында кайтпасам, бот сага кабар бериши үчүн «Start» бас.",emergency:"SOS",eyebrow1:"Коопсуз пландаңыз",h1a:"Кыргызстандын тоолору —",h1b:"ашыкча тобокелсиз",
  lead:"Бүгүнкү маршруттун тобокели, эмне алуу керек жана кайтпай калсаңыз жакындарыңызга эскертүү.",
  date:"Күнү",start:"Чыгуу убактысы",exp:"Тоодогу тажрыйба",beginner:"Жаңы баштаган",intermediate:"Кээде барам",experienced:"Тажрыйбалуу",
  crampons:"Бут кийимге муз үчүн шиптер бар",alone:"Жалгыз барам",check:"Тобокелди текшерүү",calc:"Эсептеп жатабыз…",
@@ -356,7 +356,7 @@ ky:{emergency:"SOS",eyebrow1:"Коопсуз пландаңыз",h1a:"Кыргы
  routesErr:"Маршруттар жүктөлгөн жок. Сервер иштеп жатабы?",riskErr:"Тобокелди эсептей алган жокпуз",
  dangerSmall:"Тез жардам кызматы · Кыргызстан",danger:"Коркунучтабы? 112ге чалыңыз",call:"Чалуу",
  footer:"Бул кеңеш гана, коопсуздукка кепилдик эмес. Шарттарды ар дайым жеринде баалаңыз.",namePh:"Айгерим"},
-en:{emergency:"SOS",eyebrow1:"Plan safely",h1a:"Hike Kyrgyzstan's peaks",h1b:"safely & prepared",
+en:{newPlan:"+ New plan",shareTg:"📤 Send via Telegram",copy:"Copy",copied:"Copied ✓",connectMe:"📍 Connect my Telegram",connectHint:"To share your live location and press “I'm back” right in the bot.",shareText:"I'm going hiking. Tap Start so the bot can alert you if I don't come back on time.",emergency:"SOS",eyebrow1:"Plan safely",h1a:"Hike Kyrgyzstan's peaks",h1b:"safely & prepared",
  lead:"Today's route risk, what to pack, and an alert to your family if you don't come back.",
  date:"Date",start:"Start at",exp:"Mountain experience",beginner:"Beginner",intermediate:"Sometimes hike",experienced:"Experienced",
  crampons:"I have ice spikes for my boots",alone:"I'm going alone",check:"Check risk",calc:"Calculating…",
@@ -399,7 +399,7 @@ if (!I18N[LANG]) LANG = LANG === "kg" ? "ky" : "ru";
 const T = (k, v={}) => (I18N[LANG][k] ?? I18N.ru[k] ?? k).replace(/\{(\w+)\}/g, (_, x) => v[x] ?? "");
 const rname = r => (LANG !== "ru" && r["name_" + LANG]) || r.name;
 
-let routes = [], selected = null, lastRisk = null, map, markers = {}, plan = null, tick = null;
+let routes = [], selected = null, lastRisk = null, map, markers = {}, plan = null, tick = null, planClosed = false;
 const SCREENS = ["s-route","s-risk","s-gear","s-plan"];
 
 function show(id){
@@ -614,6 +614,8 @@ function returnAt(){
   return new Date(`${$("#date").value}T${t}:00`);
 }
 function updateClock(){
+  $("#clock").style.display = planClosed ? "none" : "";
+  if (planClosed){ $("#until").innerHTML = ""; return; }
   const at = returnAt(), pad = n => String(n).padStart(2, "0");
   let ms = at ? at - new Date() : 0;
   const over = at && ms < 0;
@@ -627,18 +629,35 @@ $("#save-plan").onclick = async () => {
   const name = $("#pname").value.trim(), contact = $("#pcontact").value.trim(), back = $("#pback").value;
   if (!name || !contact || !back){ $("#plan-done").innerHTML = `<div class="notice err">${T("fill")}</div>`; return; }
   try {
-    const p = await post("/plan", {route_id: selected.id, hiker_name: name, return_by: `${$("#date").value}T${back}:00`, contact_telegram: contact});
+    const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+    const p = await post("/plan", {route_id: selected.id, hiker_name: name, return_by: `${$("#date").value}T${back}:00`,
+                                   contact_telegram: contact, lang: LANG, hiker_chat_id: tgUser ? tgUser.id : null});
     plan = {id: p.plan_id, back};
     $("#plan-form").style.display = "none";
     $("#plan-done").innerHTML = `
       <div class="notice ok">${T("saved", {t: esc(back)})}</div>
-      ${p.contact_link ? `<div style="margin-top:12px"><b style="font-size:14px">${T("sendLink")}</b><div class="share">${esc(p.contact_link)}</div>
+      ${p.contact_link ? `<div style="margin-top:14px"><b style="font-size:14px">${T("sendLink")}</b>
+        <div class="share" id="clink">${esc(p.contact_link)}</div>
+        <div class="row" style="margin-top:8px">
+          <a class="btn dark" style="margin:0;text-decoration:none;font-size:14px;background:#2AABEE" target="_blank" rel="noopener"
+             href="https://t.me/share/url?url=${encodeURIComponent(p.contact_link)}&text=${encodeURIComponent(T("shareText"))}">${T("shareTg")}</a>
+          <button class="btn ghost" style="margin:0;font-size:14px;flex:.6" id="copy">${T("copy")}</button>
+        </div>
         <div class="note" style="text-align:left">${T("linkHint")}</div></div>` : ""}
+      ${p.hiker_link && !(tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? `<a class="btn ghost" style="text-decoration:none;margin-top:14px" target="_blank" rel="noopener"
+          href="${esc(p.hiker_link)}">${T("connectMe")}</a><div class="note" style="text-align:left">${T("connectHint")}</div>` : ""}
       <button class="btn primary" id="checkin">${T("imBack")}</button>`;
+    if ($("#copy")) $("#copy").onclick = async () => {
+      try { await navigator.clipboard.writeText(p.contact_link); $("#copy").textContent = T("copied"); } catch(e){}
+    };
     $("#checkin").onclick = async () => {
       await post(`/checkin/${plan.id}`, {});
-      plan = null; clearInterval(tick);
-      $("#plan-done").innerHTML = `<div class="notice ok">${T("home")}</div>`;
+      plan = null; clearInterval(tick); planClosed = true; updateClock();
+      $("#plan-done").innerHTML = `<div class="notice ok">${T("home")}</div>
+        <button class="btn ghost" id="new-plan">${T("newPlan")}</button>`;
+      $("#new-plan").onclick = () => {
+        planClosed = false; $("#plan-done").innerHTML = ""; $("#plan-form").style.display = ""; updateClock();
+      };
     };
     clearInterval(tick); tick = setInterval(updateClock, 1000); updateClock();
   } catch(e){ $("#plan-done").innerHTML = `<div class="notice err">${T("planErr")}: ${esc(e.message)}</div>`; }
