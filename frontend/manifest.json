@@ -1,0 +1,16 @@
+{
+  "name": "Safe Trail KG",
+  "short_name": "Safe Trail",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F5F4EF",
+  "theme_color": "#1C3A2C",
+  "lang": "ru",
+  "icons": [
+    {
+      "src": "logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
