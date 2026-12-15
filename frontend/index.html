@@ -67,6 +67,15 @@
   .stats b{font-size:15px;color:var(--green)}
   .rating{font-size:12px;color:var(--muted)}.rating b{color:#E0A526}
 
+  .route.custom{border-style:dashed;background:#FBFAF6}
+  .route.custom.sel{border-style:solid;background:#fff}
+  .cpanel{background:#fff;border:1.5px solid var(--green);border-radius:var(--r);padding:14px;margin:-2px 0 12px}
+  .cpanel .step{font-weight:700;color:var(--green);margin-bottom:8px}
+  .cpanel .tools{display:flex;gap:8px;margin-top:10px}
+  .cpanel .tools button{flex:1;margin:0;padding:10px;font-size:13px}
+  .pin{width:28px;height:28px;border-radius:50%;color:#fff;font-weight:800;display:grid;place-items:center;border:3px solid #fff;
+    box-shadow:0 2px 8px rgba(0,0,0,.3);font-size:13px}
+  .pin.a{background:var(--green)}.pin.b{background:var(--orange)}
   label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:12px 0 5px}
   input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fff;color:var(--ink)}
   textarea{min-height:70px;resize:vertical}
@@ -197,6 +206,8 @@
       <h1><span data-i18n="h1a"></span> <em data-i18n="h1b"></em></h1>
       <p class="lead" data-i18n="lead"></p>
       <div id="map"></div>
+      <div class="routes" id="ccard" style="margin-bottom:10px"></div>
+      <div class="cpanel" id="cpanel" style="display:none"></div>
       <div class="routes" id="routes"></div>
       <div class="card">
         <div class="row">
@@ -284,7 +295,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 const I18N = {
-ru:{newPlan:"+ Новый план",shareTg:"📤 Отправить в Telegram",copy:"Копировать",copied:"Скопировано ✓",connectMe:"📍 Подключить мой Telegram",connectHint:"Чтобы делиться геопозицией и отметиться кнопкой «Я вернулся» прямо в боте.",shareText:"Я иду в горы. Нажми «Start», чтобы бот предупредил тебя, если я не вернусь вовремя.",emergency:"SOS",eyebrow1:"Планируйте безопасно",h1a:"Горы Кыргызстана —",h1b:"без лишнего риска",
+ru:{custom:"Свой маршрут",customSub:"Любое место в Кыргызстане: выберите старт и цель на карте",tapA:"Нажмите на карте точку СТАРТА (A)",tapB:"Теперь нажмите точку ЦЕЛИ (B)",reset:"Сбросить",myLoc:"📍 Я здесь (старт)",outside:"Точка вне Кыргызстана",approx:"Расчёт примерный: прямая линия × 1.3 и правило Нейсмита. Это не трек тропы.",needAB:"Выберите на карте старт и цель",calcRoute:"Считаем высоты…",elevErr:"Не удалось получить высоты, попробуйте ещё раз",locErr:"Не удалось определить местоположение",startElev:"Старт",goalElev:"Цель",newPlan:"+ Новый план",shareTg:"📤 Отправить в Telegram",copy:"Копировать",copied:"Скопировано ✓",connectMe:"📍 Подключить мой Telegram",connectHint:"Чтобы делиться геопозицией и отметиться кнопкой «Я вернулся» прямо в боте.",shareText:"Я иду в горы. Нажми «Start», чтобы бот предупредил тебя, если я не вернусь вовремя.",emergency:"SOS",eyebrow1:"Планируйте безопасно",h1a:"Горы Кыргызстана —",h1b:"без лишнего риска",
  lead:"Риск маршрута на сегодня, что взять с собой и тревога близким, если вы не вернулись.",
  date:"Дата",start:"Выход в",exp:"Опыт в горах",beginner:"Новичок",intermediate:"Хожу иногда",experienced:"Опытный",
  crampons:"Есть шипы на обувь для льда",alone:"Иду один",check:"Проверить риск",calc:"Считаем риск…",
@@ -320,7 +331,7 @@ ru:{newPlan:"+ Новый план",shareTg:"📤 Отправить в Telegram
  routesErr:"Не удалось загрузить маршруты. Сервер запущен?",riskErr:"Не получилось посчитать риск",
  dangerSmall:"Экстренная служба · Кыргызстан",danger:"В опасности? Звоните 112",call:"Позвонить",
  footer:"Подсказка, а не гарантия безопасности. Всегда оценивайте условия на месте.",namePh:"Айгерим"},
-ky:{newPlan:"+ Жаңы план",shareTg:"📤 Telegram аркылуу жөнөтүү",copy:"Көчүрүү",copied:"Көчүрүлдү ✓",connectMe:"📍 Менин Telegram'ымды туташтыруу",connectHint:"Геопозицияны бөлүшүү жана боттон «Мен кайтып келдим» баскычын басуу үчүн.",shareText:"Мен тоого барам. Убагында кайтпасам, бот сага кабар бериши үчүн «Start» бас.",emergency:"SOS",eyebrow1:"Коопсуз пландаңыз",h1a:"Кыргызстандын тоолору —",h1b:"ашыкча тобокелсиз",
+ky:{custom:"Өз маршрутум",customSub:"Кыргызстандын каалаган жери: картадан башталышын жана максатын тандаңыз",tapA:"Картадан БАШТАЛЫШ чекитин басыңыз (A)",tapB:"Эми МАКСАТ чекитин басыңыз (B)",reset:"Тазалоо",myLoc:"📍 Мен бул жердемин (башталыш)",outside:"Чекит Кыргызстандан тышкары",approx:"Болжолдуу эсеп: түз сызык × 1.3 жана Нейсмит эрежеси. Бул жолдун треги эмес.",needAB:"Картадан башталышты жана максатты тандаңыз",calcRoute:"Бийиктиктер эсептелүүдө…",elevErr:"Бийиктиктерди алуу мүмкүн болгон жок, кайра аракет кылыңыз",locErr:"Жайгашкан жерди аныктоо мүмкүн болгон жок",startElev:"Башталыш",goalElev:"Максат",newPlan:"+ Жаңы план",shareTg:"📤 Telegram аркылуу жөнөтүү",copy:"Көчүрүү",copied:"Көчүрүлдү ✓",connectMe:"📍 Менин Telegram'ымды туташтыруу",connectHint:"Геопозицияны бөлүшүү жана боттон «Мен кайтып келдим» баскычын басуу үчүн.",shareText:"Мен тоого барам. Убагында кайтпасам, бот сага кабар бериши үчүн «Start» бас.",emergency:"SOS",eyebrow1:"Коопсуз пландаңыз",h1a:"Кыргызстандын тоолору —",h1b:"ашыкча тобокелсиз",
  lead:"Бүгүнкү маршруттун тобокели, эмне алуу керек жана кайтпай калсаңыз жакындарыңызга эскертүү.",
  date:"Күнү",start:"Чыгуу убактысы",exp:"Тоодогу тажрыйба",beginner:"Жаңы баштаган",intermediate:"Кээде барам",experienced:"Тажрыйбалуу",
  crampons:"Бут кийимге муз үчүн шиптер бар",alone:"Жалгыз барам",check:"Тобокелди текшерүү",calc:"Эсептеп жатабыз…",
@@ -356,7 +367,7 @@ ky:{newPlan:"+ Жаңы план",shareTg:"📤 Telegram аркылуу жөнө
  routesErr:"Маршруттар жүктөлгөн жок. Сервер иштеп жатабы?",riskErr:"Тобокелди эсептей алган жокпуз",
  dangerSmall:"Тез жардам кызматы · Кыргызстан",danger:"Коркунучтабы? 112ге чалыңыз",call:"Чалуу",
  footer:"Бул кеңеш гана, коопсуздукка кепилдик эмес. Шарттарды ар дайым жеринде баалаңыз.",namePh:"Айгерим"},
-en:{newPlan:"+ New plan",shareTg:"📤 Send via Telegram",copy:"Copy",copied:"Copied ✓",connectMe:"📍 Connect my Telegram",connectHint:"To share your live location and press “I'm back” right in the bot.",shareText:"I'm going hiking. Tap Start so the bot can alert you if I don't come back on time.",emergency:"SOS",eyebrow1:"Plan safely",h1a:"Hike Kyrgyzstan's peaks",h1b:"safely & prepared",
+en:{custom:"Custom route",customSub:"Anywhere in Kyrgyzstan: pick start and goal on the map",tapA:"Tap the START point on the map (A)",tapB:"Now tap the GOAL point (B)",reset:"Reset",myLoc:"📍 I'm here (start)",outside:"Point is outside Kyrgyzstan",approx:"Approximate: straight line × 1.3 and Naismith's rule. Not a trail track.",needAB:"Pick start and goal on the map",calcRoute:"Getting elevations…",elevErr:"Couldn't get elevations, try again",locErr:"Couldn't get your location",startElev:"Start",goalElev:"Goal",newPlan:"+ New plan",shareTg:"📤 Send via Telegram",copy:"Copy",copied:"Copied ✓",connectMe:"📍 Connect my Telegram",connectHint:"To share your live location and press “I'm back” right in the bot.",shareText:"I'm going hiking. Tap Start so the bot can alert you if I don't come back on time.",emergency:"SOS",eyebrow1:"Plan safely",h1a:"Hike Kyrgyzstan's peaks",h1b:"safely & prepared",
  lead:"Today's route risk, what to pack, and an alert to your family if you don't come back.",
  date:"Date",start:"Start at",exp:"Mountain experience",beginner:"Beginner",intermediate:"Sometimes hike",experienced:"Experienced",
  crampons:"I have ice spikes for my boots",alone:"I'm going alone",check:"Check risk",calc:"Calculating…",
@@ -397,7 +408,7 @@ let LANG = "ru";
 try { LANG = localStorage.getItem("lang") || (navigator.language || "ru").slice(0,2); } catch(e){}
 if (!I18N[LANG]) LANG = LANG === "kg" ? "ky" : "ru";
 const T = (k, v={}) => (I18N[LANG][k] ?? I18N.ru[k] ?? k).replace(/\{(\w+)\}/g, (_, x) => v[x] ?? "");
-const rname = r => (LANG !== "ru" && r["name_" + LANG]) || r.name;
+const rname = r => r.custom ? T("custom") : (LANG !== "ru" && r["name_" + LANG]) || r.name;
 
 let routes = [], selected = null, lastRisk = null, map, markers = {}, plan = null, tick = null, planClosed = false;
 const SCREENS = ["s-route","s-risk","s-gear","s-plan"];
@@ -417,7 +428,7 @@ function applyLang(){
   document.querySelectorAll("[data-lang]").forEach(b => b.classList.toggle("on", b.dataset.lang === LANG));
   $("#go-risk").textContent = T("check") + " →";
   $("#pname").placeholder = T("namePh");
-  renderRoutes();
+  renderRoutes(); renderCustom();
   if ($("#s-risk").classList.contains("active") && selected) checkRisk();
   if ($("#s-gear").classList.contains("active")) loadGear();
   updateClock();
@@ -427,14 +438,117 @@ document.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => {
   applyLang();
 });
 
+function customBody(){
+  const c = CUSTOM;
+  return {start: c.a, end: c.b, elev_start: c.ea, elev_end: c.eb, distance_km: c.distance_km, gain_m: c.gain_m,
+          up_h: c.up_h, down_h: c.down_h, difficulty: c.difficulty};
+}
 function body(){
-  return {route_id: selected.id, date: $("#date").value, start_time: $("#start").value, experience: $("#exp").value,
+  return {route_id: selected.id, custom: selected.custom ? customBody() : null, date: $("#date").value, start_time: $("#start").value, experience: $("#exp").value,
           has_crampons: $("#crampons").checked, alone: $("#alone").checked, lang: LANG};
+}
+// The phone fetches the forecast itself (each user has their own IP, so the free
+// Open-Meteo limit is never hit) and sends it to the server with the request.
+const FC = {};
+async function getForecast(){
+  const mp = selected && selected.model_point;
+  if (!mp) return null;
+  const key = `${mp.lat},${mp.lon}`;
+  if (FC[key] && Date.now() - FC[key].t < 3600e3) return FC[key].js;
+  const q = new URLSearchParams({latitude: mp.lat, longitude: mp.lon, elevation: mp.elevation,
+    daily: "temperature_2m_max,temperature_2m_min,temperature_2m_mean,precipitation_sum,snowfall_sum,wind_speed_10m_max,wind_gusts_10m_max",
+    hourly: "snow_depth", timezone: "Asia/Bishkek", past_days: 7, forecast_days: 7});
+  try {
+    const r = await fetch("https://api.open-meteo.com/v1/forecast?" + q);
+    if (!r.ok) return null;
+    const js = await r.json();
+    FC[key] = {t: Date.now(), js};
+    return js;
+  } catch(e){ return null; }                 // the server will try itself
+}
+async function bodyWithForecast(){
+  const b = body(); const fc = await getForecast();
+  if (fc) b.forecast = fc;
+  return b;
 }
 async function post(path, data){
   const r = await fetch(API + path, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(data)});
   if (!r.ok) throw new Error((await r.json().catch(()=>({}))).detail || r.status);
   return r.json();
+}
+
+// --- custom route (A -> B on the map) -----------------------------------------
+const CUSTOM = {id:"custom", custom:true, a:null, b:null, ea:null, eb:null, ready:false, busy:false, err:""};
+let mA = null, mB = null, line = null;
+const inKG = (lat, lon) => lat >= 39.1 && lat <= 43.4 && lon >= 69.2 && lon <= 80.4;
+function haversine(a, b){
+  const R = 6371, toR = x => x * Math.PI / 180;
+  const dLat = toR(b[0]-a[0]), dLon = toR(b[1]-a[1]);
+  const h = Math.sin(dLat/2)**2 + Math.cos(toR(a[0]))*Math.cos(toR(b[0]))*Math.sin(dLon/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const half = x => Math.max(0.5, Math.round(x * 2) / 2);
+function computeCustom(){
+  const c = CUSTOM;
+  const dist = haversine(c.a, c.b) * 1.3;                     // trails wind: +30%
+  const gain = Math.max(0, c.eb - c.ea), loss = Math.max(0, c.ea - c.eb);
+  c.distance_km = Math.round(dist * 10) / 10;
+  c.gain_m = Math.round(gain);
+  c.up_h = half(dist / 4 + gain / 600 + loss / 1200);         // Naismith: 4 km/h + 1 h per 600 m up
+  c.down_h = half(dist / 5 + gain / 1200);
+  c.difficulty = gain > 1000 || dist > 14 ? "hard" : gain > 500 || dist > 8 ? "moderate" : "easy";
+  c.model_point = {lat: c.b[0], lon: c.b[1], elevation: Math.max(c.eb, c.ea, 1500)};
+  c.ready = true;
+}
+async function fetchElevations(){
+  const c = CUSTOM; c.busy = true; c.err = ""; renderCustom();
+  try {
+    const q = new URLSearchParams({latitude: `${c.a[0]},${c.b[0]}`, longitude: `${c.a[1]},${c.b[1]}`});
+    const r = await fetch("https://api.open-meteo.com/v1/elevation?" + q);
+    const js = await r.json();
+    [c.ea, c.eb] = js.elevation; computeCustom();
+  } catch(e){ c.err = T("elevErr"); c.ready = false; }
+  c.busy = false; renderCustom(); renderRoutes();
+}
+function pinIcon(t){ return L.divIcon({className:"", html:`<div class="pin ${t}">${t.toUpperCase()}</div>`, iconSize:[28,28], iconAnchor:[14,14]}); }
+function drawCustom(){
+  if (!map) return;
+  [mA, mB, line].forEach(x => x && map.removeLayer(x)); mA = mB = line = null;
+  if (CUSTOM.a) mA = L.marker(CUSTOM.a, {icon: pinIcon("a")}).addTo(map);
+  if (CUSTOM.b) mB = L.marker(CUSTOM.b, {icon: pinIcon("b")}).addTo(map);
+  if (CUSTOM.a && CUSTOM.b) line = L.polyline([CUSTOM.a, CUSTOM.b], {color:"#F26B1D", weight:4, dashArray:"8 8"}).addTo(map);
+}
+function setPoint(lat, lon){
+  if (!inKG(lat, lon)){ CUSTOM.err = T("outside"); renderCustom(); return; }
+  if (!CUSTOM.a || (CUSTOM.a && CUSTOM.b)){ CUSTOM.a = [lat, lon]; CUSTOM.b = null; CUSTOM.ready = false; }
+  else { CUSTOM.b = [lat, lon]; }
+  CUSTOM.err = ""; drawCustom(); renderCustom();
+  if (CUSTOM.a && CUSTOM.b) fetchElevations();
+}
+function renderCustom(){
+  const el = $("#cpanel");
+  if (!selected || !selected.custom){ el.style.display = "none"; return; }
+  const c = CUSTOM; el.style.display = "";
+  const step = !c.a ? T("tapA") : !c.b ? T("tapB") : c.busy ? T("calcRoute") : "";
+  el.innerHTML = `
+    ${step ? `<div class="step">${step}</div>` : ""}
+    ${c.ready ? `<div class="stats" style="border:0;padding:0">
+        <div><small>${T("dist")}</small><b>${c.distance_km} ${T("km")}</b></div>
+        <div><small>${T("gain")}</small><b>+${c.gain_m} ${T("m")}</b></div>
+        <div><small>${T("dur")}</small><b>~${c.up_h + c.down_h} ${T("h")}</b></div></div>
+      <div class="meta">${T("startElev")}: ${Math.round(c.ea)} ${T("m")} · ${T("goalElev")}: ${Math.round(c.eb)} ${T("m")} ·
+        <span class="badge ${c.difficulty}">${T(c.difficulty)}</span></div>
+      <div class="meta">ⓘ ${T("approx")}</div>` : ""}
+    ${c.err ? `<div class="notice err" style="margin-top:8px">${esc(c.err)}</div>` : ""}
+    <div class="tools"><button class="btn ghost" id="c-loc">${T("myLoc")}</button><button class="btn ghost" id="c-reset">${T("reset")}</button></div>`;
+  $("#c-reset").onclick = () => { Object.assign(CUSTOM, {a:null, b:null, ready:false, err:""}); drawCustom(); renderCustom(); renderRoutes(); };
+  $("#c-loc").onclick = () => {
+    if (!navigator.geolocation){ CUSTOM.err = T("locErr"); renderCustom(); return; }
+    navigator.geolocation.getCurrentPosition(
+      pos => { Object.assign(CUSTOM, {a:null, b:null}); setPoint(pos.coords.latitude, pos.coords.longitude);
+               if (map) map.setView([pos.coords.latitude, pos.coords.longitude], 12); },
+      () => { CUSTOM.err = T("locErr"); renderCustom(); }, {enableHighAccuracy:true, timeout:10000});
+  };
 }
 
 // --- 1. routes -----------------------------------------------------------------
@@ -450,13 +564,23 @@ function renderRoutes(){
       </div>
       ${r._avg ? `<div class="rating" style="margin-top:8px"><b>★</b> ${r._avg} · ${r._count}</div>` : ""}
     </button>`).join("");
+  $("#ccard").innerHTML = `
+    <button class="route custom ${selected && selected.custom ? "sel" : ""}" data-id="custom">
+      <div class="top"><span class="name">📍 ${T("custom")}</span>
+        ${CUSTOM.ready ? `<span class="badge ${CUSTOM.difficulty}">${T(CUSTOM.difficulty)}</span>` : ""}</div>
+      <div class="meta" style="margin:0">${T("customSub")}</div>
+    </button>`;
   document.querySelectorAll(".route").forEach(b => b.onclick = () => selectRoute(b.dataset.id));
+  if (CUSTOM.ready) $("#route-err").innerHTML = "";
   Object.entries(markers).forEach(([id, mk]) => mk.setTooltipContent(rname(routes.find(r => r.id === id))));
 }
 function selectRoute(id){
-  selected = routes.find(r => r.id === id);
+  selected = id === "custom" ? CUSTOM : routes.find(r => r.id === id);
   document.querySelectorAll(".route").forEach(b => b.classList.toggle("sel", b.dataset.id === id));
-  if (map && selected) map.setView(selected.start, 11);
+  if (map && selected && !selected.custom) map.setView(selected.start, 11);
+  if (map && selected && selected.custom && !CUSTOM.a) map.setView([41.6, 74.8], 6);   // whole Kyrgyzstan
+  renderCustom();
+  if (selected && selected.custom) $("#map").scrollIntoView({behavior:"smooth", block:"start"});
 }
 async function init(){
   const today = new Date(), max = new Date(); max.setDate(today.getDate() + 5);
@@ -474,17 +598,24 @@ async function init(){
     map = L.map("map", {zoomControl:false, attributionControl:false}).setView(selected.start, 10);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:17}).addTo(map);
     routes.forEach(r => { markers[r.id] = L.marker(r.start).addTo(map).bindTooltip(rname(r)).on("click", () => selectRoute(r.id)); });
+    map.on("click", e => { if (selected && selected.custom) setPoint(e.latlng.lat, e.latlng.lng); });
   } else { $("#map").style.display = "none"; }
 }
 
 async function checkRisk(){
   const b = $("#go-risk"); b.disabled = true; b.innerHTML = `<span class="spinner"></span> ${T("calc")}`;
   $("#route-err").innerHTML = "";
-  try { lastRisk = await post("/risk", body()); renderRisk(lastRisk); show("s-risk"); loadReviews(); }
+  try { lastRisk = await post("/risk", await bodyWithForecast()); renderRisk(lastRisk); show("s-risk"); loadReviews(); }
   catch(e){ $("#route-err").innerHTML = `<div class="notice err">${T("riskErr")}: ${esc(e.message)}</div>`; }
   finally { b.disabled = false; b.textContent = T("check") + " →"; }
 }
-$("#go-risk").onclick = () => selected && checkRisk();
+$("#go-risk").onclick = () => {
+  if (!selected) return;
+  if (selected.custom && !CUSTOM.ready){
+    $("#route-err").innerHTML = `<div class="notice err">${T("needAB")}</div>`; $("#map").scrollIntoView({behavior:"smooth"}); return;
+  }
+  checkRisk();
+};
 
 // --- 2. risk -------------------------------------------------------------------
 function renderRisk(r){
@@ -498,7 +629,7 @@ function renderRisk(r){
   const recs = [
     ...(r.warnings || []).map(x => ({warn:true, b:x})),
     {b: T("rec_turn", {t: r.turn_back_time}), s: T("rec_turn_sub", {d: r.dark_at})},
-    {b: T("rec_start", {t: r.latest_start}), s: T("rec_start_sub", {r: r.expected_return})},
+    ...(r.too_long ? [] : [{b: T("rec_start", {t: r.latest_start}), s: T("rec_start_sub", {r: r.expected_return})}]),
   ];
   $("#risk").innerHTML = `
     <div class="card">
@@ -527,6 +658,7 @@ const CONDS = ["ice","deep_snow","wildlife","closed","crowded","clear"];
 const stars = n => "★".repeat(n) + "☆".repeat(5 - n);
 async function loadReviews(){
   if (!selected) return;
+  if (selected.custom){ $("#reviews").style.display = "none"; return; }
   let d;
   try { d = await (await fetch(`${API}/reviews/${selected.id}`)).json(); }
   catch(e){ $("#reviews").style.display = "none"; return; }
@@ -578,7 +710,7 @@ async function loadGear(){
   $("#gear").innerHTML = `<p class="meta">${T("loading")}</p>`;
   $("#gear-for").textContent = selected ? `${rname(selected)} · ${T(selected.difficulty)}` : "";
   try {
-    const g = await post("/checklist", body());
+    const g = await post("/checklist", await bodyWithForecast());
     const groups = ["clothing","safety","food"];
     $("#gear").innerHTML = groups.map(gr => {
       const items = g.items.filter(it => it.group === gr);
@@ -630,7 +762,8 @@ $("#save-plan").onclick = async () => {
   if (!name || !contact || !back){ $("#plan-done").innerHTML = `<div class="notice err">${T("fill")}</div>`; return; }
   try {
     const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
-    const p = await post("/plan", {route_id: selected.id, hiker_name: name, return_by: `${$("#date").value}T${back}:00`,
+    const p = await post("/plan", {route_id: selected.id, custom: selected.custom ? customBody() : null,
+                                   hiker_name: name, return_by: `${$("#date").value}T${back}:00`,
                                    contact_telegram: contact, lang: LANG, hiker_chat_id: tgUser ? tgUser.id : null});
     plan = {id: p.plan_id, back};
     $("#plan-form").style.display = "none";
