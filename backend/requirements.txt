@@ -2,10 +2,8 @@ fastapi
 uvicorn
 pydantic
 requests
-aiogram
 pandas
 numpy
 scikit-learn
 joblib
 matplotlib
-# optional: lightgbm
