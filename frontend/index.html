@@ -619,32 +619,48 @@ function afterPick(){
   renderRoutes();
 }
 // --- automatic trailhead: nearest mapped trailhead / parking / end of a drivable road near the goal ---
+// Nearest place where you can leave the car: OSM trailhead/parking/road via Overpass (several mirrors,
+// growing radius, light query), then the OSRM "nearest road" service as a fallback.
+const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
+                  "https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
+async function fetchJSON(url, opts = {}, ms = 12000){
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ms);
+  try { const r = await fetch(url, {...opts, signal: ctl.signal}); if (!r.ok) throw new Error(r.status); return await r.json(); }
+  finally { clearTimeout(timer); }
+}
+async function overpass(q){
+  for (const url of OVERPASS){
+    try { return await fetchJSON(url, {method: "POST", body: "data=" + encodeURIComponent(q),
+      headers: {"Content-Type": "application/x-www-form-urlencoded"}}); } catch(e){}
+  }
+  return null;
+}
 async function findTrailhead(b){
-  for (const radius of [6000, 15000]){
-    const q = `[out:json][timeout:25];(
+  for (const radius of [3000, 8000, 15000]){
+    const q = `[out:json][timeout:15];(
       node(around:${radius},${b[0]},${b[1]})[highway=trailhead];
       node(around:${radius},${b[0]},${b[1]})[amenity=parking];
-      way(around:${radius},${b[0]},${b[1]})[highway~"^(primary|secondary|tertiary|unclassified|residential|track)$"][access!~"^(no|private)$"][motor_vehicle!~"^(no|private)$"];
-    );out geom;`;
-    try {
-      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 25000);
-      const r = await fetch("https://overpass-api.de/api/interpreter", {method:"POST", body: "data=" + encodeURIComponent(q),
-        headers: {"Content-Type": "application/x-www-form-urlencoded"}, signal: ctl.signal});
-      clearTimeout(timer);
-      const js = await r.json();
-      let best = null;
-      const consider = (lat, lon, type, bonus) => {
-        const d = haversine(b, [lat, lon]), score = d - bonus;
-        if (!best || score < best.score) best = {lat, lon, type, d, score};
-      };
-      for (const el of js.elements || []){
-        if (el.type === "node") consider(el.lat, el.lon, el.tags && el.tags.highway === "trailhead" ? "trailhead" : "parking",
-                                         el.tags && el.tags.highway === "trailhead" ? 1.5 : 0.8);
-        else (el.geometry || []).forEach(g => consider(g.lat, g.lon, "road", 0));
-      }
-      if (best) return best;
-    } catch(e){}
+    )->.p;
+    way(around:${radius},${b[0]},${b[1]})[highway~"^(primary|secondary|tertiary|unclassified|residential|track|service)$"][access!~"^(no|private)$"][motor_vehicle!~"^(no|private)$"]->.w;
+    node(w.w)(around:${radius},${b[0]},${b[1]})->.rn;
+    .p out qt 300; .rn out skel qt 3000;`;
+    const js = await overpass(q);
+    if (!js) break;                                       // all mirrors down: go to the fallback
+    let best = null;
+    for (const el of js.elements || []){
+      const th = el.tags && el.tags.highway === "trailhead", pk = el.tags && el.tags.amenity === "parking";
+      const type = th ? "trailhead" : pk ? "parking" : "road", bonus = th ? 1.5 : pk ? 0.8 : 0;
+      const d = haversine(b, [el.lat, el.lon]), score = d - bonus;
+      if (!best || score < best.score) best = {lat: el.lat, lon: el.lon, type, d, score};
+    }
+    if (best) return best;
   }
+  try {                                                   // fallback: nearest drivable road
+    const js = await fetchJSON(`https://router.project-osrm.org/nearest/v1/driving/${b[1]},${b[0]}?number=1`, {}, 10000);
+    const w = js.waypoints && js.waypoints[0];
+    if (w){ const [lon, lat] = w.location, d = haversine(b, [lat, lon]);
+      if (d <= 30 && inKG(lat, lon)) return {lat, lon, type: "road", d}; }
+  } catch(e){}
   return null;
 }
 async function autoTrailhead(){
