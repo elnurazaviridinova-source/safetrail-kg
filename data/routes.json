@@ -1,7 +1,7 @@
 [
   {
     "id": "ala-archa-ak-sai",
-    "name": "Ala-Archa → Ak-Sai waterfall",
+    "name": "Ала-Арча → водопад Ак-Сай",
     "gorge": "Ala-Archa",
     "start": [
       42.5637,
@@ -12,11 +12,13 @@
     "up_h": 2.5,
     "down_h": 2.0,
     "distance_km": 6,
-    "gain_m": 800
+    "gain_m": 800,
+    "name_ky": "Ала-Арча → Ак-Сай шаркыратмасы",
+    "name_en": "Ala-Archa → Ak-Sai waterfall"
   },
   {
     "id": "ala-archa-alpinist",
-    "name": "Ala-Archa → Alpinist camp (Ratsek hut)",
+    "name": "Ала-Арча → хижина Рацека",
     "gorge": "Ala-Archa",
     "start": [
       42.5637,
@@ -27,11 +29,13 @@
     "up_h": 4.0,
     "down_h": 2.5,
     "distance_km": 7,
-    "gain_m": 1300
+    "gain_m": 1300,
+    "name_ky": "Ала-Арча → Рацек кепеси",
+    "name_en": "Ala-Archa → Ratsek hut"
   },
   {
     "id": "alamedin",
-    "name": "Alamedin gorge trail",
+    "name": "Аламединское ущелье",
     "gorge": "Alamedin",
     "start": [
       42.613,
@@ -42,11 +46,13 @@
     "up_h": 2.5,
     "down_h": 2.0,
     "distance_km": 7,
-    "gain_m": 600
+    "gain_m": 600,
+    "name_ky": "Аламүдүн капчыгайы",
+    "name_en": "Alamedin gorge"
   },
   {
     "id": "issyk-ata",
-    "name": "Issyk-Ata gorge trail",
+    "name": "Ущелье Иссык-Ата",
     "gorge": "Issyk-Ata",
     "start": [
       42.596,
@@ -57,6 +63,8 @@
     "up_h": 2.5,
     "down_h": 2.0,
     "distance_km": 6,
-    "gain_m": 600
+    "gain_m": 600,
+    "name_ky": "Ысык-Ата капчыгайы",
+    "name_en": "Issyk-Ata gorge"
   }
 ]
