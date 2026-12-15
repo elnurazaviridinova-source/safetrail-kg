@@ -90,7 +90,8 @@ def predict_from_weather(daily: pd.DataFrame, target_date, lang="en") -> dict:
         "score": round(score, 2),
         "level": level_of(score),
         "reasons": reasons,
-        "weather": {k: round(float(row[k]), 1) for k in ["snow_past72", "snow_next48", "snowfall_win5", "gust_win5"]},
+        "weather": {k: round(float(row[k]), 1) for k in
+                    ["snow_past72", "snow_next48", "snowfall_win5", "gust_win5", "gust_max", "tmin", "tmax"]},
     }
 
 
