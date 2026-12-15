@@ -69,6 +69,7 @@ ROUTES = json.loads((ROOT / "data" / "routes.json").read_text(encoding="utf-8"))
 
 STRONG_GUST_KMH = 60            # stronger gusts: hard to walk, risk of falls
 SEVERE_COLD_C = -15             # colder: frostbite risk
+HIGH_ALT_M = 4000               # above this it is mountaineering, not hiking
 DARK_BUFFER_MIN = 45            # in a gorge it gets dark earlier than official sunset
 LANGS = ("ru", "ky", "en")
 
@@ -86,6 +87,9 @@ TEXT = {
     "too_long":   {"ru": "Маршрут слишком длинный для одного дня (~{h:.0f} ч при светлом времени до {dark}). Выберите цель ближе или планируйте ночёвку",
                    "ky": "Маршрут бир күнгө өтө узун (~{h:.0f} саат, жарык {dark} чейин). Жакыныраак максат тандаңыз же түнөп калууну пландаңыз",
                    "en": "Too long for a day hike (~{h:.0f} h, daylight until {dark}). Pick a closer goal or plan an overnight trip"},
+    "high_alt":   {"ru": "Высота цели {e} м — это высотный альпинизм, а не поход: нужны акклиматизация, опытный гид, специальное снаряжение и регистрация в МЧС",
+                   "ky": "Максаттын бийиктиги {e} м — бул жөө жүрүш эмес, бийик тоо альпинизми: аклиматизация, тажрыйбалуу гид, атайын жабдуу жана ӨКМде каттоо керек",
+                   "en": "The goal is at {e} m: this is high-altitude mountaineering, not a hike. You need acclimatisation, an experienced guide, technical gear and registration with the Emergency Ministry"},
     "stub":       {"ru": "Заглушка: модель не загружена", "ky": "Убактылуу: модель жүктөлгөн жок", "en": "Stub: model not loaded"},
     "no_weather": {"ru": "прогноз погоды временно недоступен — риск оценён по времени, темноте и опыту",
                    "ky": "аба ырайы убактылуу жеткиликсиз — тобокел убакыт, караңгылык жана тажрыйба боюнча бааланды",
@@ -360,6 +364,9 @@ def get_risk(req: RiskRequest):
                       back_after_sunset=t["back_after_dark"], alone=req.alone)
     warnings = safety_warnings(r["weather"], t, lang)
     score = p["score"]
+    if req.custom and max(req.custom.elev_end, req.custom.elev_start) >= HIGH_ALT_M:
+        warnings.insert(0, TEXT["high_alt"][lang].format(e=round(max(req.custom.elev_end, req.custom.elev_start))))
+        score = 1.0                       # high-altitude mountaineering is always "high" for a hiking app
     if warnings and score < 0.3:          # a real hazard is never shown as "low"
         score = 0.3
     reasons = list(r["reasons"])
