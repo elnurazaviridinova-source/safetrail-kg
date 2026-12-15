@@ -240,7 +240,7 @@ def custom_route(c: CustomRoute) -> dict:
     for lat, lon in (c.start, c.end):
         if not (KG_BOUNDS[0] <= lat <= KG_BOUNDS[1] and KG_BOUNDS[2] <= lon <= KG_BOUNDS[3]):
             raise HTTPException(422, "Point is outside Kyrgyzstan")
-    if not (0 < c.distance_km <= 60 and 0 < c.up_h <= 24 and 0 < c.down_h <= 24):
+    if not (0 < c.distance_km <= 150 and 0 < c.up_h <= 72 and 0 < c.down_h <= 72):
         raise HTTPException(422, "Route numbers out of range")
     return {"id": "custom", "name": CUSTOM_NAME["ru"], "start": c.start, "end": c.end,
             "distance_km": round(c.distance_km, 1), "gain_m": round(c.gain_m), "up_h": c.up_h, "down_h": c.down_h,
