@@ -14,7 +14,8 @@
     "distance_km": 6,
     "gain_m": 800,
     "name_ky": "Ала-Арча → Ак-Сай шаркыратмасы",
-    "name_en": "Ala-Archa → Ak-Sai waterfall"
+    "name_en": "Ala-Archa → Ak-Sai waterfall",
+    "difficulty": "moderate"
   },
   {
     "id": "ala-archa-alpinist",
@@ -31,7 +32,8 @@
     "distance_km": 7,
     "gain_m": 1300,
     "name_ky": "Ала-Арча → Рацек кепеси",
-    "name_en": "Ala-Archa → Ratsek hut"
+    "name_en": "Ala-Archa → Ratsek hut",
+    "difficulty": "hard"
   },
   {
     "id": "alamedin",
@@ -48,7 +50,8 @@
     "distance_km": 7,
     "gain_m": 600,
     "name_ky": "Аламүдүн капчыгайы",
-    "name_en": "Alamedin gorge"
+    "name_en": "Alamedin gorge",
+    "difficulty": "easy"
   },
   {
     "id": "issyk-ata",
@@ -65,6 +68,7 @@
     "distance_km": 6,
     "gain_m": 600,
     "name_ky": "Ысык-Ата капчыгайы",
-    "name_en": "Issyk-Ata gorge"
+    "name_en": "Issyk-Ata gorge",
+    "difficulty": "easy"
   }
 ]
