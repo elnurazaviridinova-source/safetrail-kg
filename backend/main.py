@@ -6,17 +6,21 @@ Endpoints:
   POST /checklist         gear list for this route and weather
   POST /plan              save a trip plan (bot notifies the contact)
   POST /checkin/{id}      "I'm back safe"
+  GET  /reviews/{route}   trail reports (conditions, rating) for a route
+  POST /reviews           add a trail report
 
 The avalanche risk comes from the ML model (ml/model.pkl). Wind, cold,
 darkness and experience are simple safety rules on top of it.
 If the model file is missing, /risk returns a stub so the frontend still works.
 
 Run:  python -m uvicorn main:app --reload     (from the backend folder)
+App:  http://127.0.0.1:8000/
 Docs: http://127.0.0.1:8000/docs
 """
 import json
 import math
 import random
+import sqlite3
 import sys
 from datetime import date, datetime, timedelta
 from functools import lru_cache
@@ -25,6 +29,7 @@ from typing import Optional
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 ROOT = Path(__file__).parent.parent
@@ -45,6 +50,69 @@ PLANS: dict[int, dict] = {}     # in memory for the demo; SQLite later
 STRONG_GUST_KMH = 60            # stronger gusts: hard to walk, risk of falls
 SEVERE_COLD_C = -15             # colder: frostbite risk
 DARK_BUFFER_MIN = 45            # in a gorge it gets dark earlier than official sunset
+LANGS = ("ru", "ky", "en")
+
+TEXT = {
+    "beginner":   {"ru": "у вас мало опыта в горах", "ky": "тоодо тажрыйбаңыз аз", "en": "you have little mountain experience"},
+    "no_crampons": {"ru": "нет шипов на обувь, а на тропе снег и лёд", "ky": "жолдо кар жана муз, бирок бут кийимге шиптериңиз жок", "en": "no ice spikes for your boots on snow and ice"},
+    "alone":      {"ru": "вы идёте один", "ky": "жалгыз барасыз", "en": "you are going alone"},
+    "wind":       {"ru": "Сильный ветер: порывы до {g:.0f} км/ч", "ky": "Катуу шамал: {g:.0f} км/саатка чейин",
+                   "en": "Strong wind: gusts up to {g:.0f} km/h"},
+    "cold":       {"ru": "Сильный мороз: до {t:.0f}°C на высоте", "ky": "Катуу суук: бийиктикте {t:.0f}°C чейин",
+                   "en": "Severe cold: down to {t:.0f}°C at altitude"},
+    "dark":       {"ru": "Вы вернётесь после темноты ({ret}, темнеет около {dark}). Выходите не позже {ls}",
+                   "ky": "Караңгы киргенден кийин кайтасыз ({ret}, караңгы {dark} чамасында). {ls} кечиктирбей чыгыңыз",
+                   "en": "You will be back after dark ({ret}, dark at about {dark}). Start no later than {ls}"},
+    "stub":       {"ru": "Заглушка: модель не загружена", "ky": "Убактылуу: модель жүктөлгөн жок", "en": "Stub: model not loaded"},
+}
+
+# item key -> {lang: (item, why)}
+GEAR = {
+    "water":     {"ru": ("Вода (минимум 1,5 л)", "обезвоживание в горах наступает быстро"),
+                  "ky": ("Суу (кеминде 1,5 л)", "тоодо суусуздук тез болот"),
+                  "en": ("Water (at least 1.5 L)", "dehydration comes fast in the mountains")},
+    "firstaid":  {"ru": ("Аптечка", "мелкие травмы на тропе — частое дело"),
+                  "ky": ("Дары-дармек кутучасы", "жолдо майда жаракаттар көп болот"),
+                  "en": ("First aid kit", "small injuries on the trail are common")},
+    "phone":     {"ru": ("Заряженный телефон + павербанк", "в горах батарея садится быстрее"),
+                  "ky": ("Кубатталган телефон + павербанк", "тоодо батарея тез отурат"),
+                  "en": ("Charged phone + power bank", "batteries drain faster in the cold")},
+    "map":       {"ru": ("Скачанная офлайн-карта маршрута", "в ущелье часто нет связи"),
+                  "ky": ("Маршруттун офлайн картасы", "капчыгайда көп учурда байланыш жок"),
+                  "en": ("Offline map of the route", "there is often no signal in the gorge")},
+    "sos":       {"ru": ("Номер МЧС 112 в телефоне", "звонок бесплатный"),
+                  "ky": ("ӨКМ номери 112 телефондо", "чалуу акысыз"),
+                  "en": ("Emergency number 112 saved", "the call is free")},
+    "food":      {"ru": ("Еда / перекус", "маршрут займёт около {h:.0f} ч"),
+                  "ky": ("Тамак / жеңил тамак", "маршрут болжол менен {h:.0f} саат алат"),
+                  "en": ("Food / snacks", "the route takes about {h:.0f} h")},
+    "crampons":  {"ru": ("Шипы на обувь (ледоступы)", "снег и лёд на тропе"),
+                  "ky": ("Бут кийимге муз шиптери", "жолдо кар жана муз"),
+                  "en": ("Ice spikes for boots (microspikes)", "snow and ice on the trail")},
+    "gaiters":   {"ru": ("Гамаши", "чтобы снег не попадал в ботинки"),
+                  "ky": ("Гамаштар", "бут кийимге кар кирбеши үчүн"),
+                  "en": ("Gaiters", "keep snow out of your boots")},
+    "warm":      {"ru": ("Тёплые слои, шапка, перчатки", "до {t:.0f}°C на высоте"),
+                  "ky": ("Жылуу кийим, баш кийим, мээлей", "бийиктикте {t:.0f}°C чейин"),
+                  "en": ("Warm layers, hat, gloves", "down to {t:.0f}°C at altitude")},
+    "thermos":   {"ru": ("Термос с горячим чаем", "согреться на привале"),
+                  "ky": ("Ысык чай куюлган термос", "эс алганда жылынуу үчүн"),
+                  "en": ("Thermos with hot tea", "to warm up at stops")},
+    "windproof": {"ru": ("Ветрозащитная куртка, баф", "порывы до {g:.0f} км/ч"),
+                  "ky": ("Шамалдан коргоочу куртка, баф", "шамал {g:.0f} км/саатка чейин"),
+                  "en": ("Windproof jacket, buff", "gusts up to {g:.0f} km/h")},
+    "headlamp":  {"ru": ("Налобный фонарик", "темнеет около {dark}"),
+                  "ky": ("Башка тагуучу фонарь", "караңгы {dark} чамасында"),
+                  "en": ("Headlamp", "dark at about {dark}")},
+    "poles":     {"ru": ("Треккинговые палки", "легче спускаться, меньше нагрузка на колени"),
+                  "ky": ("Треккинг таяктары", "түшүү жеңил, тизеге басым аз"),
+                  "en": ("Trekking poles", "easier descent, less strain on knees")},
+    "notalone":  {"ru": ("Не идти одному", "новичку лучше идти с опытным спутником"),
+                  "ky": ("Жалгыз барбаңыз", "жаңы баштагандарга тажрыйбалуу шерик менен баруу жакшы"),
+                  "en": ("Don't go alone", "beginners should go with an experienced partner")},
+}
+
+BOT_USERNAME = ""               # e.g. "SafeTrailKG_bot" — set after creating the bot in @BotFather
 
 
 class RiskRequest(BaseModel):
@@ -54,6 +122,28 @@ class RiskRequest(BaseModel):
     experience: str = "beginner"              # beginner | intermediate | experienced
     has_crampons: Optional[bool] = None       # None = not answered yet
     alone: bool = False
+    lang: str = "ru"                          # ru | ky | en
+
+
+class ReviewRequest(BaseModel):
+    route_id: str
+    rating: int = 5                           # 1–5
+    conditions: list[str] = []                # ice, deep_snow, clear, wildlife, closed, crowded
+    text: str = ""
+    author: str = ""
+
+
+CONDITIONS = {"ice", "deep_snow", "clear", "wildlife", "closed", "crowded"}
+DB_PATH = ROOT / "data" / "safetrail.db"
+
+
+def db():
+    con = sqlite3.connect(DB_PATH)
+    con.row_factory = sqlite3.Row
+    con.execute("""CREATE TABLE IF NOT EXISTS reviews (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, route_id TEXT, rating INTEGER,
+        conditions TEXT, text TEXT, author TEXT, created TEXT)""")
+    return con
 
 
 class PlanRequest(BaseModel):
@@ -64,6 +154,19 @@ class PlanRequest(BaseModel):
 
 
 # --- helpers ------------------------------------------------------------------
+def lang_of(req) -> str:
+    return req.lang if req.lang in LANGS else "ru"
+
+
+def route_name(route: dict, lang: str) -> str:
+    return route.get(f"name_{lang}", route["name"]) if lang != "ru" else route["name"]
+
+
+def gear(key: str, lang: str, required: bool, **fmt) -> dict:
+    item, why = GEAR[key][lang]
+    return {"item": item, "why": why.format(**fmt), "required": required}
+
+
 def find_route(route_id: str) -> dict:
     route = next((r for r in ROUTES if r["id"] == route_id), None)
     if route is None:
@@ -103,22 +206,21 @@ def timing(route: dict, req: RiskRequest) -> dict:
     }
 
 
-@lru_cache(maxsize=64)
-def weather_risk(point: str, day: str) -> dict:
-    """Cached: the forecast is fetched once per point and day."""
-    return predict_for_point(point, day, lang="ru")
+@lru_cache(maxsize=128)
+def weather_risk(point: str, day: str, lang: str = "ru") -> dict:
+    """Cached: the forecast is fetched once per point, day and language."""
+    return predict_for_point(point, day, lang=lang)
 
 
-def safety_warnings(weather: dict, t: dict) -> list[str]:
+def safety_warnings(weather: dict, t: dict, lang: str) -> list[str]:
     w = []
     gust = weather.get("gust_max", weather.get("gust_win5", 0))
     if gust >= STRONG_GUST_KMH:
-        w.append(f"Сильный ветер: порывы до {gust:.0f} км/ч")
+        w.append(TEXT["wind"][lang].format(g=gust))
     if weather.get("tmin", 0) <= SEVERE_COLD_C:
-        w.append(f"Сильный мороз: до {weather['tmin']:.0f}°C на высоте")
+        w.append(TEXT["cold"][lang].format(t=weather["tmin"]))
     if t["back_after_dark"]:
-        w.append(f"Вы вернётесь после темноты ({t['expected_return']}, темнеет около {t['dark_at']}). "
-                 f"Выходите не позже {t['latest_start']}")
+        w.append(TEXT["dark"][lang].format(ret=t["expected_return"], dark=t["dark_at"], ls=t["latest_start"]))
     return w
 
 
@@ -131,32 +233,33 @@ def get_routes():
 @app.post("/risk")
 def get_risk(req: RiskRequest):
     route = find_route(req.route_id)
+    lang = lang_of(req)
     t = timing(route, req)
 
     if not MODEL_READY:                                            # stub for the frontend
         score = round(random.uniform(0, 1), 2)
-        return {"route": route["name"], "score": score,
+        return {"route": route_name(route, lang), "score": score,
                 "level": "low" if score < 0.3 else "medium" if score < 0.6 else "high",
-                "reasons": ["Заглушка: модель не загружена"], "warnings": [], **t}
+                "reasons": [TEXT["stub"][lang]], "warnings": [], **t}
 
-    r = weather_risk(route["point"], req.date.isoformat())
+    r = weather_risk(route["point"], req.date.isoformat(), lang)
     p = personal_risk(r["score"], experience=req.experience,
                       has_crampons=True if req.has_crampons is None else req.has_crampons,
                       back_after_sunset=t["back_after_dark"], alone=req.alone)
-    warnings = safety_warnings(r["weather"], t)
+    warnings = safety_warnings(r["weather"], t, lang)
     score = p["score"]
     if warnings and score < 0.3:          # a real hazard is never shown as "low"
         score = 0.3
     reasons = list(r["reasons"])
     if req.experience == "beginner":
-        reasons.append("у вас мало опыта в горах")
+        reasons.append(TEXT["beginner"][lang])
     if req.has_crampons is False and r["score"] >= 0.3:
-        reasons.append("нет кошек при снеге и льде")
+        reasons.append(TEXT["no_crampons"][lang])
     if req.alone:
-        reasons.append("вы идёте один")
+        reasons.append(TEXT["alone"][lang])
 
     return {
-        "route": route["name"],
+        "route": route_name(route, lang),
         "score": round(score, 2),
         "level": level_of(score),
         "avalanche_score": r["score"],          # from the ML model
@@ -173,37 +276,60 @@ def get_risk(req: RiskRequest):
 def get_checklist(req: RiskRequest):
     """Gear list for this route and day. 'required' items raise the risk if missing."""
     route = find_route(req.route_id)
+    lang = lang_of(req)
     t = timing(route, req)
-    weather = weather_risk(route["point"], req.date.isoformat())["weather"] if MODEL_READY else {}
+    weather = weather_risk(route["point"], req.date.isoformat(), lang)["weather"] if MODEL_READY else {}
     snow = weather.get("snow_past72", 0) + weather.get("snow_next48", 0)
     tmin = weather.get("tmin", 0)
     gust = weather.get("gust_max", weather.get("gust_win5", 0))
     winter = req.date.month in (11, 12, 1, 2, 3, 4)
+    hours = route["up_h"] + route["down_h"]
 
-    items = [
-        {"item": "Вода (минимум 1,5 л)", "why": "обезвоживание в горах наступает быстро", "required": True},
-        {"item": "Аптечка", "why": "мелкие травмы на тропе — частое дело", "required": True},
-        {"item": "Заряженный телефон + павербанк", "why": "в горах батарея садится быстрее", "required": True},
-        {"item": "Скачанная офлайн-карта маршрута", "why": "в ущелье часто нет связи", "required": True},
-        {"item": "Номер МЧС 112 в телефоне", "why": "звонок бесплатный", "required": True},
-        {"item": "Еда / перекус", "why": f"маршрут займёт около {route['up_h'] + route['down_h']:.0f} ч", "required": False},
-    ]
+    items = [gear("water", lang, True), gear("firstaid", lang, True), gear("phone", lang, True),
+             gear("map", lang, True), gear("sos", lang, True), gear("food", lang, False, h=hours)]
     if winter or snow > 0 or tmin < 0:
-        items.append({"item": "Кошки или ледоступы", "why": "снег и лёд на тропе", "required": True})
-        items.append({"item": "Гамаши", "why": "чтобы снег не попадал в ботинки", "required": False})
+        items += [gear("crampons", lang, True), gear("gaiters", lang, False)]
     if tmin < 0:
-        items += [
-            {"item": "Тёплые слои, шапка, перчатки", "why": f"до {tmin:.0f}°C на высоте", "required": True},
-            {"item": "Термос с горячим чаем", "why": "согреться на привале", "required": False},
-        ]
+        items += [gear("warm", lang, True, t=tmin), gear("thermos", lang, False)]
     if gust >= STRONG_GUST_KMH:
-        items.append({"item": "Ветрозащитная куртка, баф", "why": f"порывы до {gust:.0f} км/ч", "required": True})
-    if t["back_after_dark"] or route["up_h"] + route["down_h"] >= 5:
-        items.append({"item": "Налобный фонарик", "why": f"темнеет около {t['dark_at']}", "required": True})
+        items.append(gear("windproof", lang, True, g=gust))
+    if t["back_after_dark"] or hours >= 5:
+        items.append(gear("headlamp", lang, True, dark=t["dark_at"]))
     if req.experience == "beginner":
-        items.append({"item": "Треккинговые палки", "why": "легче спускаться, меньше нагрузка на колени", "required": False})
-        items.append({"item": "Не идти одному", "why": "новичку лучше идти с опытным спутником", "required": True})
-    return {"route": route["name"], "items": items}
+        items += [gear("poles", lang, False), gear("notalone", lang, True)]
+    return {"route": route_name(route, lang), "items": items}
+
+
+@app.get("/reviews/{route_id}")
+def get_reviews(route_id: str, limit: int = 20):
+    """Latest trail reports for a route + summary (average rating, conditions in the last 7 days)."""
+    find_route(route_id)
+    with db() as con:
+        rows = con.execute("SELECT * FROM reviews WHERE route_id=? ORDER BY created DESC LIMIT ?",
+                           (route_id, limit)).fetchall()
+    reviews = [{**dict(r), "conditions": json.loads(r["conditions"] or "[]")} for r in rows]
+    week_ago = (datetime.now() - timedelta(days=7)).isoformat()
+    recent = {}
+    for r in reviews:
+        if r["created"] >= week_ago:
+            for c in r["conditions"]:
+                recent[c] = recent.get(c, 0) + 1
+    avg = round(sum(r["rating"] for r in reviews) / len(reviews), 1) if reviews else None
+    return {"route_id": route_id, "count": len(reviews), "avg_rating": avg,
+            "recent_conditions": recent, "reviews": reviews}
+
+
+@app.post("/reviews")
+def add_review(req: ReviewRequest):
+    find_route(req.route_id)
+    if not 1 <= req.rating <= 5:
+        raise HTTPException(422, "rating must be 1–5")
+    conds = [c for c in req.conditions if c in CONDITIONS]
+    with db() as con:
+        cur = con.execute("INSERT INTO reviews (route_id, rating, conditions, text, author, created) VALUES (?,?,?,?,?,?)",
+                          (req.route_id, req.rating, json.dumps(conds), req.text.strip()[:500],
+                           req.author.strip()[:40], datetime.now().isoformat(timespec="minutes")))
+    return {"id": cur.lastrowid}
 
 
 @app.post("/plan")
@@ -211,8 +337,8 @@ def create_plan(req: PlanRequest):
     find_route(req.route_id)
     plan_id = len(PLANS) + 1
     PLANS[plan_id] = {**req.model_dump(), "checked_in": False, "created": datetime.now().isoformat()}
-    # TODO (bot): send the contact a link t.me/<bot>?start=plan_<id>
-    return {"plan_id": plan_id}
+    link = f"https://t.me/{BOT_USERNAME}?start=plan_{plan_id}" if BOT_USERNAME else None
+    return {"plan_id": plan_id, "contact_link": link}
 
 
 @app.post("/checkin/{plan_id}")
@@ -229,3 +355,8 @@ def overdue_plans():
     now = datetime.now()
     return [{"plan_id": i, **p} for i, p in PLANS.items()
             if not p["checked_in"] and p["return_by"].replace(tzinfo=None) < now]
+
+
+# The web app (frontend/index.html) is served by the same server, so the app
+# and the API live at one address: http://127.0.0.1:8000/  (must stay last).
+app.mount("/", StaticFiles(directory=ROOT / "frontend", html=True), name="frontend")
