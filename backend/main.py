@@ -19,9 +19,11 @@ Docs: http://127.0.0.1:8000/docs
 """
 import json
 import math
+import os
 import random
 import sqlite3
 import sys
+from contextlib import asynccontextmanager
 from datetime import date, datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
@@ -34,6 +36,17 @@ from pydantic import BaseModel
 
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT / "ml"))
+sys.path.insert(0, str(Path(__file__).parent))
+
+# Secrets live in backend/.env (never commit it):  TELEGRAM_TOKEN=...   WEB_URL=https://...
+ENV_FILE = Path(__file__).parent / ".env"
+if ENV_FILE.exists():
+    for line in ENV_FILE.read_text(encoding="utf-8-sig").splitlines():
+        if "=" in line and not line.strip().startswith("#"):
+            k, v = line.split("=", 1)
+            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+from bot import Bot, now_kg  # noqa: E402
 try:
     from predict import level_of, personal_risk, predict_for_point   # real model
     MODEL_READY = (ROOT / "ml" / "model.pkl").exists()
@@ -41,11 +54,16 @@ except Exception as e:                                                  # noqa: 
     print("Model not loaded, using stub:", e)
     MODEL_READY = False
 
-app = FastAPI(title="SafeTrail KG API")
+@asynccontextmanager
+async def lifespan(_app):
+    start_bot()                     # defined below; runs once when the server starts
+    yield
+
+
+app = FastAPI(title="SafeTrail KG API", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 ROUTES = json.loads((ROOT / "data" / "routes.json").read_text(encoding="utf-8"))
-PLANS: dict[int, dict] = {}     # in memory for the demo; SQLite later
 
 STRONG_GUST_KMH = 60            # stronger gusts: hard to walk, risk of falls
 SEVERE_COLD_C = -15             # colder: frostbite risk
@@ -112,7 +130,7 @@ GEAR = {
                   "en": ("Don't go alone", "beginners should go with an experienced partner")},
 }
 
-BOT_USERNAME = ""               # e.g. "SafeTrailKG_bot" — set after creating the bot in @BotFather
+BOT = None                      # Telegram bot, started if TELEGRAM_TOKEN is set
 
 
 class RiskRequest(BaseModel):
@@ -143,14 +161,21 @@ def db():
     con.execute("""CREATE TABLE IF NOT EXISTS reviews (
         id INTEGER PRIMARY KEY AUTOINCREMENT, route_id TEXT, rating INTEGER,
         conditions TEXT, text TEXT, author TEXT, created TEXT)""")
+    con.execute("""CREATE TABLE IF NOT EXISTS plans (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, route_id TEXT, hiker_name TEXT, return_by TEXT,
+        contact_telegram TEXT, lang TEXT DEFAULT 'ru', checked_in INTEGER DEFAULT 0,
+        contact_chat_id INTEGER, hiker_chat_id INTEGER, last_lat REAL, last_lon REAL, last_time TEXT,
+        reminded INTEGER DEFAULT 0, alerted INTEGER DEFAULT 0, created TEXT)""")
     return con
 
 
 class PlanRequest(BaseModel):
     route_id: str
     hiker_name: str
-    return_by: datetime
-    contact_telegram: str                     # @username or chat id
+    return_by: datetime                       # local Bishkek time, e.g. 2026-12-16T17:30:00
+    contact_telegram: str = ""                # @username (for display; the contact joins via the link)
+    lang: str = "ru"
+    hiker_chat_id: Optional[int] = None       # set when the app is opened inside Telegram
 
 
 # --- helpers ------------------------------------------------------------------
@@ -313,7 +338,7 @@ def get_reviews(route_id: str, limit: int = 20):
         rows = con.execute("SELECT * FROM reviews WHERE route_id=? ORDER BY created DESC LIMIT ?",
                            (route_id, limit)).fetchall()
     reviews = [{**dict(r), "conditions": json.loads(r["conditions"] or "[]")} for r in rows]
-    week_ago = (datetime.now() - timedelta(days=7)).isoformat()
+    week_ago = (now_kg() - timedelta(days=7)).isoformat()
     recent = {}
     for r in reviews:
         if r["created"] >= week_ago:
@@ -333,33 +358,66 @@ def add_review(req: ReviewRequest):
     with db() as con:
         cur = con.execute("INSERT INTO reviews (route_id, rating, conditions, text, author, created) VALUES (?,?,?,?,?,?)",
                           (req.route_id, req.rating, json.dumps(conds), req.text.strip()[:500],
-                           req.author.strip()[:40], datetime.now().isoformat(timespec="minutes")))
+                           req.author.strip()[:40], now_kg().isoformat(timespec="minutes")))
     return {"id": cur.lastrowid}
 
 
 @app.post("/plan")
 def create_plan(req: PlanRequest):
     find_route(req.route_id)
-    plan_id = len(PLANS) + 1
-    PLANS[plan_id] = {**req.model_dump(), "checked_in": False, "created": datetime.now().isoformat()}
-    link = f"https://t.me/{BOT_USERNAME}?start=plan_{plan_id}" if BOT_USERNAME else None
-    return {"plan_id": plan_id, "contact_link": link}
+    with db() as con:
+        cur = con.execute("INSERT INTO plans (route_id, hiker_name, return_by, contact_telegram, lang, hiker_chat_id, created) "
+                          "VALUES (?,?,?,?,?,?,?)",
+                          (req.route_id, req.hiker_name.strip()[:40], req.return_by.replace(tzinfo=None).isoformat(timespec="seconds"),
+                           req.contact_telegram.strip()[:64], lang_of(req), req.hiker_chat_id,
+                           now_kg().isoformat(timespec="seconds")))
+        plan_id = cur.lastrowid
+    links = {}
+    if BOT:
+        links = {"contact_link": f"https://t.me/{BOT.username}?start=plan_{plan_id}",
+                 "hiker_link": f"https://t.me/{BOT.username}?start=hike_{plan_id}"}
+    return {"plan_id": plan_id, **links}
+
+
+def do_checkin(plan_id: int) -> bool:
+    with db() as con:
+        row = con.execute("SELECT * FROM plans WHERE id=?", (plan_id,)).fetchone()
+        if not row:
+            return False
+        already = row["checked_in"]
+        con.execute("UPDATE plans SET checked_in=1 WHERE id=?", (plan_id,))
+    if BOT and not already:
+        BOT.notify_back(dict(row))
+    return True
 
 
 @app.post("/checkin/{plan_id}")
 def checkin(plan_id: int):
-    if plan_id not in PLANS:
+    if not do_checkin(plan_id):
         raise HTTPException(404, "Plan not found")
-    PLANS[plan_id]["checked_in"] = True
     return {"ok": True}
 
 
 @app.get("/plans/overdue")
 def overdue_plans():
-    """Plans whose return time has passed without a check-in (the bot polls this)."""
-    now = datetime.now()
-    return [{"plan_id": i, **p} for i, p in PLANS.items()
-            if not p["checked_in"] and p["return_by"].replace(tzinfo=None) < now]
+    """Plans whose return time has passed without a check-in."""
+    with db() as con:
+        rows = con.execute("SELECT id, route_id, hiker_name, return_by, last_lat, last_lon, last_time FROM plans "
+                           "WHERE checked_in=0 AND return_by < ?", (now_kg().isoformat(timespec="seconds"),)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def start_bot():
+    global BOT
+    token = os.environ.get("TELEGRAM_TOKEN", "")
+    if not token:
+        print("TELEGRAM_TOKEN not set: bot is off (create backend/.env)")
+        return
+    try:
+        BOT = Bot(token, db, find_route, route_name, do_checkin, os.environ.get("WEB_URL", ""))
+        BOT.start()
+    except Exception as e:                                          # noqa: BLE001
+        print("Bot not started:", e)
 
 
 # The web app (frontend/index.html) is served by the same server, so the app
