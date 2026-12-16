@@ -71,12 +71,23 @@ STRONG_GUST_KMH = 60            # stronger gusts: hard to walk, risk of falls
 SEVERE_COLD_C = -15             # colder: frostbite risk
 HIGH_ALT_M = 4000               # above this it is mountaineering, not hiking
 DARK_BUFFER_MIN = 45            # in a gorge it gets dark earlier than official sunset
+DIFFICULTY_ADD = {              # extra risk for a harder route, by the hiker's experience
+    "hard":     {"beginner": 0.15, "intermediate": 0.08, "experienced": 0.03},
+    "moderate": {"beginner": 0.05, "intermediate": 0.02, "experienced": 0.0},
+}
 LANGS = ("ru", "ky", "en")
 
 TEXT = {
     "beginner":   {"ru": "у вас мало опыта в горах", "ky": "тоодо тажрыйбаңыз аз", "en": "you have little mountain experience"},
     "no_crampons": {"ru": "нет шипов на обувь, а на тропе снег и лёд", "ky": "жолдо кар жана муз, бирок бут кийимге шиптериңиз жок", "en": "no ice spikes for your boots on snow and ice"},
     "alone":      {"ru": "вы идёте один", "ky": "жалгыз барасыз", "en": "you are going alone"},
+    "hard_route": {"ru": "сложный маршрут: длинный путь и большой набор высоты",
+                   "ky": "татаал маршрут: жол узун жана бийиктикке көп чыгасыз",
+                   "en": "a hard route: long distance and a big climb"},
+    "hard_beginner": {"ru": "сложный маршрут для новичка", "ky": "жаңы баштаган адам үчүн татаал маршрут",
+                      "en": "a hard route for a beginner"},
+    "moderate_beginner": {"ru": "маршрут средней сложности для новичка", "ky": "жаңы баштаган адам үчүн орто татаалдыктагы маршрут",
+                          "en": "a moderate route for a beginner"},
     "wind":       {"ru": "Сильный ветер: порывы до {g:.0f} км/ч", "ky": "Катуу шамал: {g:.0f} км/саатка чейин",
                    "en": "Strong wind: gusts up to {g:.0f} km/h"},
     "cold":       {"ru": "Сильный мороз: до {t:.0f}°C на высоте", "ky": "Катуу суук: бийиктикте {t:.0f}°C чейин",
@@ -330,6 +341,9 @@ def timing(route: dict, req: RiskRequest) -> dict:
     return {
         "dark_at": dark.strftime("%H:%M"),
         "turn_back_time": min(turn_back, start + timedelta(hours=up)).strftime("%H:%M"),
+        # "dark": darkness limits the hike; "goal": plenty of daylight, this is just when you reach the goal
+        "turn_back_reason": "dark" if turn_back < start + timedelta(hours=up) else "goal",
+        "start_time": start.strftime("%H:%M"),
         "expected_return": finish.strftime("%H:%M"),
         "back_after_dark": finish > dark,
         "latest_start": (dark - timedelta(hours=up + down)).strftime("%H:%M"),
@@ -396,6 +410,16 @@ def get_risk(req: RiskRequest):
                       back_after_sunset=t["back_after_dark"], alone=req.alone)
     warnings = safety_warnings(r["weather"], t, lang)
     score = p["score"]
+    # Route difficulty and today's hazards also raise the risk, not only the avalanche model.
+    diff = route.get("difficulty", "moderate")
+    score += DIFFICULTY_ADD.get(diff, {}).get(req.experience, 0.0)
+    w = r["weather"] or {}
+    cold = w.get("tmin", 0) <= SEVERE_COLD_C
+    windy = w.get("gust_max", w.get("gust_win5", 0)) >= STRONG_GUST_KMH
+    score += 0.05 * cold + 0.05 * windy
+    if req.experience == "beginner" and diff == "hard" and (cold or windy or t["back_after_dark"] or t["too_long"]):
+        score = max(score, 0.6)           # dangerous combination: always "high"
+    score = min(score, 1.0)
     if req.custom and max(req.custom.elev_end, req.custom.elev_start) >= HIGH_ALT_M:
         warnings.insert(0, TEXT["high_alt"][lang].format(e=round(max(req.custom.elev_end, req.custom.elev_start))))
         score = 1.0                       # high-altitude mountaineering is always "high" for a hiking app
@@ -404,6 +428,10 @@ def get_risk(req: RiskRequest):
     reasons = list(r["reasons"])
     if req.experience == "beginner":
         reasons.append(TEXT["beginner"][lang])
+    if diff == "hard":
+        reasons.append(TEXT["hard_beginner" if req.experience == "beginner" else "hard_route"][lang])
+    elif diff == "moderate" and req.experience == "beginner":
+        reasons.append(TEXT["moderate_beginner"][lang])
     if req.has_crampons is False and r["score"] >= 0.3:
         reasons.append(TEXT["no_crampons"][lang])
     if req.alone:
