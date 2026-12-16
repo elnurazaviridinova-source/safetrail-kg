@@ -1,109 +1,95 @@
-# Safe Trail KG 🏔
+# ML: модель лавинной опасности
 
-**Today's risk for a mountain route in Kyrgyzstan, a smart gear checklist, and a Telegram alert to your family if you don't come back on time.**
+Модель по погоде предсказывает, будет ли в этот день в горах лавинная опасность, и объясняет почему.
 
-HACK BISHKEK 2026 · Track 2: Digital City & Community (tourism)
+## Как запустить (на своём ноутбуке, нужен интернет)
 
-- 🌐 **Live demo:** https://safetrail-kg.onrender.com
-- 🤖 **Telegram bot:** [@SafeTrailKG_bot](https://t.me/SafeTrailKG_bot) (button «Safe Trail» opens the app inside Telegram)
-- 🌍 Languages: Русский · Кыргызча · English
+```bash
+pip install -r backend/requirements.txt      # pandas, scikit-learn, requests, matplotlib, joblib
+# по желанию: pip install lightgbm  (скрипт сам возьмёт LightGBM, если он установлен)
 
-> **RU, кратко.** Safe Trail KG показывает риск маршрута в горах Кыргызстана на сегодня (ML-модель лавинной опасности + погода + время до темноты), собирает чек-лист снаряжения и отправляет близким тревогу в Telegram, если человек не вернулся вовремя.
+cd ml
+python 01_download_weather.py   # ~1–2 мин: погода Open-Meteo с 2022 года по 8 точкам → data/weather_daily.csv
+python 02_build_dataset.py      # признаки + метки МЧС → data/dataset.csv
+python 03_train.py              # обучение, метрики, графики → model.pkl, metrics.json, report/
+python predict.py ala_archa     # прогноз на сегодня по Ала-Арче
+```
+
+⚠️ Модели в репозитории пока нет: её нужно обучить на реальных данных тремя командами выше. Пока `model.pkl` нет, backend отдаёт заглушку. Код проверен на синтетической погоде (`tools/make_synthetic_weather.py`), но эти цифры ничего не значат.
+
+## Файлы
+
+| Файл | Что делает |
+|---|---|
+| `mchs_warnings.csv` | **Метки**: 29 периодов предупреждений МЧС о лавинах (2023–2026) со ссылками на новости |
+| `config.py` | Точки (Ала-Арча, Аламедин, Иссык-Ата, Каракол), даты, разбиение train/test |
+| `weather_api.py` | Запросы к Open-Meteo: архив (для обучения) и прогноз (для «сегодня») |
+| `features.py` | Признаки. **Один и тот же код** для обучения и прогноза |
+| `01_download_weather.py` | Скачать историю погоды |
+| `02_build_dataset.py` | Собрать таблицу: признаки + метка 0/1 |
+| `03_train.py` | Обучить, сравнить с правилом, посчитать метрики, нарисовать графики, сохранить модель |
+| `predict.py` | Функции для backend: `predict_for_point()`, `personal_risk()` |
+
+## Как это работает (версия 2)
+
+**Данные:** дневная погода Open-Meteo (реанализ ERA5) с октября 2022 года по 8 точкам:
+- **4 перевала** из предупреждений МЧС (Тоо-Ашуу, Ала-Бель/Чычкан, Долон, Чон-Ашуу): на них модель **учится**, потому что предупреждения пишутся именно про эти места;
+- **4 ущелья** (Ала-Арча, Аламедин, Иссык-Ата, Каракол): для них приложение **делает прогноз**.
+
+**Метки:** день = 1, если он попадает в период предупреждения МЧС о лавинах. Сезон 2022/23 не используется: за него в новостях нашлось всего 2 предупреждения, данные слишком неполные.
+
+**Главная идея признаков:** МЧС пишет «из-за прошедших **и ожидаемых** осадков», то есть предупреждение выходит вокруг снегопада, а не после. Поэтому признаки смотрят **на 3 дня назад и на 2 дня вперёд**. В приложении «вперёд» берётся из прогноза Open-Meteo.
+
+**Признаки:** снег за 3 дня назад и 2 дня вперёд, свежий снег (см) в 5-дневном окне, все осадки, прирост снежного покрова, порывы ветра, потепление. Снег считаем сами по осадкам и температуре с поправкой на высоту: «snowfall» из Open-Meteo в горах занижен.
+
+**Выбор модели:** скрипт сравнивает логистическую регрессию и градиентный бустинг (с ограничением «больше снега — не меньше опасность») на трёх наборах признаков и **простое правило** «много снега в 5-дневном окне». Выигрывает лучший по ROC-AUC.
+
+**Проверка качества:** leave-one-season-out. Каждый сезон предсказывается моделью, которая этот сезон **не видела**. Метрики: ROC-AUC (по каждому сезону), PR-AUC, recall, event recall (доля периодов МЧС, когда была хотя бы одна тревога).
+
+**Два порога:**
+- «medium»: подобран так, чтобы ловить больше опасных дней (F2, recall важнее);
+- «high»: баланс точности и полноты (F1).
+
+В приложении это индекс опасности 0–1: меньше 0.3 — низкий, 0.3–0.6 — средний, больше 0.6 — высокий.
+
+**Объяснения:** каждый признак заменяем на типичное (медианное) значение и смотрим, насколько падает вероятность. Самые большие падения и есть причины («ожидается снег: 18 мм осадков за 2 дня»).
+
+**Персональный риск** (`personal_risk`): к погодному индексу добавляются опыт, кошки, возвращение после заката и поход в одиночку. Это простые правила, не ML.
+
+## Графики для слайдов (папка `report/`)
+- `model_vs_rule.png`: модель против простого правила
+- `feature_importance.png`: что сильнее всего влияет на опасность
+- `season_timeline.png`: опасность по модели за последний сезон (модель его не видела) и периоды МЧС (красные полосы)
+
+## Как улучшить, если останется время
+1. **Добавить больше дат МЧС**, особенно за январь–февраль 2023 и 2025: там пробелы. Каждая найденная дата улучшает модель.
+2. Поставить LightGBM и сравнить.
+3. Проверить строки с `dates_note = year inferred`: год там определён по номеру статьи на 24.kg.
 
 ---
 
-## Problem
+# 🎤 Шпаргалка: вопросы жюри
 
-**Who:** local hikers and tourists, especially beginners, going to the mountains near Bishkek (Ala-Archa, Alamedin, Issyk-Ata) and across Kyrgyzstan.
-**When:** the evening before or the morning of a hike, especially in winter and shoulder seasons.
-**Can't do what:** they cannot check how dangerous a specific route is *today* (fresh snow, avalanche danger, wind, frost, getting back before dark), and usually nobody knows exactly where they went.
-**What it costs:** people get lost or injured; rescue operations take days and involve dozens of rescuers.
+**Какие данные?**
+Погода Open-Meteo за 4 сезона по 4 перевалам и 4 ущельям и 29 периодов предупреждений МЧС о лавинах из новостей, каждый со ссылкой.
 
-Evidence:
-- [`docs/evidence_news.md`](docs/evidence_news.md): 8 real incidents from Kyrgyz news with links.
-- [`docs/interviews.md`](docs/interviews.md): interviews with hikers and tourists (notes, quotes, numbers).
+**Какая модель и почему?**
+Сравнили логистическую регрессию и градиентный бустинг на разных наборах признаков и выбрали лучшую по проверке на невиденных сезонах. Данных мало (около 30 предупреждений), поэтому простая модель часто выигрывает у сложной: она меньше переобучается.
 
-## Solution: the user flow
+**Как мерили качество?**
+Leave-one-season-out: каждый сезон предсказывали моделью, которая его не видела. Сравнивали с простым правилом про снег. Основные метрики: recall (сколько опасных дней поймали) и event recall (сколько предупреждений МЧС не пропустили).
 
-1. **Choose a route.** One of the ready routes, or your own: type a place (`Бишкек — Ала-Арча`), tap the map, or let the app find where the walking part starts (nearest trailhead / end of road).
-2. **Check today's risk.** 🟢 low · 🟡 medium · 🔴 high, with the reasons in plain words, the **latest start time** and the **turn-back time** so you are back before dark.
-3. **Gear checklist.** Built for today's conditions (snow → crampons and gaiters, frost → thermos, late return → headlamp), with a progress bar.
-4. **Leave a plan for family.** The hiker sends a link to a family member in Telegram. If the hiker doesn't press «I'm back» by the return time, the family gets an **alert with the route and the last known location**. In the mountains there is often no signal, so the alert is sent by our server, not by the hiker's phone.
-5. **Trail reviews.** Hikers report conditions (ice, deep snow, closed trail) for others.
-6. **SOS 112** button on every screen.
+**Почему recall важнее precision?**
+Пропустить опасный день хуже, чем лишний раз предупредить: цена ошибки — жизнь.
 
-## AI / ML core
+**Что влияет сильнее всего?**
+Смотрите `feature_importance.png`. Главное — снег в окне «3 дня назад + 2 дня вперёд».
 
-**Avalanche danger model** (`ml/`):
+**Ограничения (говорить честно):**
+- Метки МЧС даются по стране и трассам, а не по конкретным тропам. Модель учится «общей» опасности.
+- Предупреждений немного, и в некоторых месяцах есть пробелы.
+- Погода берётся с сетки около 10–25 км, а не с конкретного склона.
+- Модель помогает принять решение, но не гарантирует безопасность.
 
-- **Data:** 4 years of daily weather (Oct 2022 – Jun 2026) from Open-Meteo (ERA5 archive) for 4 mountain passes (Too-Ashuu, Ala-Bel, Dolon, Chon-Ashuu).
-- **Labels:** 37 avalanche-warning periods published by the Ministry of Emergency Situations (MChS) of Kyrgyzstan (`ml/mchs_warnings.csv`).
-- **Features:** snowfall over the past 72 h and the next 48 h, a 5-day snow window, snow depth change, wind gusts, warming (thaw) days.
-- **Validation:** leave-one-season-out cross-validation (each winter is tested on a model trained on the other winters), so the model is checked on seasons it has never seen.
-- **Model selection:** 6 candidates (logistic regression, gradient boosting with monotonic constraints) against a rule baseline «snow in a 5-day window». Best model: logistic regression on snow + timing features, ROC-AUC **0.648** vs **0.637** for the rule.
-- **Thresholds:** «medium» is tuned for recall (F2: better a false alarm than a missed avalanche), «high» for balance (F1).
-- **Explanations:** each prediction comes with its top reasons, computed by replacing one feature at a time with its typical value and measuring the change in risk.
-
-The ML score is combined with rules for things the model doesn't cover: strong wind gusts (≥ 60 km/h), severe cold (≤ −15 °C), altitude above 4000 m, sunset time (NOAA formula) and walking time (Naismith's rule), plus the person's experience and gear.
-
-> Honest note: the labels are regional MChS warnings, not observed avalanches on each trail, and the dataset is small. The model is a decision-support signal, not a guarantee.
-
-## Tech stack
-
-| Part | Technology |
-|---|---|
-| ML | Python, pandas, scikit-learn, Open-Meteo API |
-| Backend | FastAPI, SQLite, Telegram Bot API (long polling) |
-| Frontend | HTML/CSS/JS, Leaflet + OpenStreetMap, Telegram Mini App, PWA |
-| Geo | Open-Meteo geocoding & elevation, Nominatim, Overpass API, OSRM |
-| Deploy | Render.com |
-
-## Project structure
-
-```
-safetrail-kg/
-├── backend/     FastAPI API (risk, checklist, plans, reviews) + Telegram bot
-├── frontend/    Web app / Telegram Mini App (map, risk, checklist, plan)
-├── ml/          Weather download, dataset, training, prediction
-├── data/        Ready routes
-└── docs/        Problem evidence: news cases, interviews
-```
-
-## Run locally
-
-```bash
-cd backend
-pip install -r requirements.txt
-python -m uvicorn main:app --reload
-```
-
-Open http://127.0.0.1:8000 (app) or http://127.0.0.1:8000/docs (API).
-
-For the Telegram bot, create `backend/.env` from `backend/env.example` and set `TELEGRAM_TOKEN` (never commit it). Don't run the bot locally while the deployed one is running: one token can only be used by one bot instance.
-
-Retrain the model: see [`ml/README.md`](ml/README.md).
-
-## Roadmap
-
-- Offline navigation on real trail tracks (GPS works without signal)
-- SMS alert when there is no internet but there is mobile signal
-- More regions and routes with verified start points; partnership with MChS and guides
-- Satellite tracker support for areas with no signal at all
-
-## Team
-
-| Role | GitHub |
-|---|---|
-| Project manager (captain) | [@elnurazaviridinova-source](https://github.com/elnurazaviridinova-source) |
-| Backend | [@toromamatov-prog](https://github.com/toromamatov-prog) |
-| Frontend | [@nurickodev](https://github.com/nurickodev) |
-| Designer | [@jn1661](https://github.com/jn1661) |
-| Pitcher + ML | [@tolkunbekuulun2007-lang](https://github.com/tolkunbekuulun2007-lang) |
-
-## Data & attribution
-
-Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0). Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
-
-## Disclaimer
-
-Safe Trail KG is a decision-support tool, not a guarantee of safety. Always check official MChS warnings and go to the mountains prepared. In an emergency call **112**.
+**Как улучшить в будущем?**
+Данные лавинных станций (например, «Долон»), сообщения пользователей о сходах лавин, крутизна и экспозиция склонов по рельефу SRTM, сотрудничество с МЧС и Кыргызгидрометом.
