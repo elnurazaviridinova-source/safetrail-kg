@@ -52,6 +52,19 @@
 
   /* routes */
   #map{height:170px;border-radius:var(--r);border:1px solid var(--line);margin-bottom:12px;z-index:0}
+  #mapwrap{position:relative}
+  #mapfull{position:absolute;top:8px;right:8px;z-index:500;border:0;border-radius:10px;padding:7px 11px;
+    background:rgba(255,255,255,.95);color:var(--green);font:600 13px Inter,system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.2);cursor:pointer}
+  #mapbar{display:none}
+  #mapwrap.full{position:fixed;inset:0;z-index:9999;background:#fff;display:flex;flex-direction:column}
+  #mapwrap.full #map{flex:1;height:auto;margin:0;border:0;border-radius:0}
+  #mapwrap.full #mapfull{display:none}
+  #mapwrap.full #mapbar{display:flex;gap:10px;align-items:center;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));
+    background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.12);z-index:1}
+  #mapstep{flex:1;font-weight:700;color:var(--green);font-size:15px;line-height:1.3}
+  #mapstep .err{color:#B3261E;font-weight:600;display:block;margin-top:2px}
+  #mapdone{border:0;border-radius:10px;padding:10px 16px;background:var(--green);color:#fff;font:700 15px Inter,system-ui,sans-serif;cursor:pointer}
+  body.mapopen{overflow:hidden}
   .routes{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
   .route{display:block;width:100%;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:var(--r);
     padding:14px;cursor:pointer;color:inherit;transition:border-color .15s,box-shadow .15s}
@@ -212,7 +225,11 @@
       <p class="eyebrow" data-i18n="eyebrow1"></p>
       <h1><span data-i18n="h1a"></span> <em data-i18n="h1b"></em></h1>
       <p class="lead" data-i18n="lead"></p>
-      <div id="map"></div>
+      <div id="mapwrap">
+        <div id="mapbar"><div id="mapstep"></div><button id="mapdone" data-i18n="mapDone"></button></div>
+        <div id="map"></div>
+        <button id="mapfull" data-i18n="fullMap"></button>
+      </div>
       <div class="routes" id="ccard" style="margin-bottom:10px"></div>
       <div class="cpanel" id="cpanel" style="display:none"></div>
       <div class="routes" id="routes"></div>
@@ -302,7 +319,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 const I18N = {
-ru:{retry:"Повторить",aPh:"Не знаете? Оставьте пустым — подберём сами",findingA:"Ищем ближайшее начало тропы…",autoNote:"Начало тропы подобрано автоматически: {type} в {d} км от цели. Проверьте на карте, можно изменить.",noTrailhead:"Не нашли дорогу рядом с целью. Укажите, где начинаете пешком, или нажмите на карте.",th_trailhead:"начало тропы",th_parking:"парковка",th_road:"конец дороги",autoA:"Начало тропы (авто)",carFrom:"🚗 Откуда едете (по желанию)",carPh:"Бишкек, Каракол…",walkFrom:"🥾 Где начинаете пешком (A)",goal:"🏁 Цель (B)",drive:"🚗 На машине: ~{km} км, ~{t}",leaveBy:"Выезжайте из {p} в {t}",leaveSub:"Дорога ~{d}, чтобы начать пешком в {s}. Самый поздний выезд: {l}",needGoal:"Теперь укажите цель (B)",hm:"{h} ч {m} мин",mOnly:"{m} мин",from:"Откуда",to:"Куда",fromPh:"Бишкек — Ала-Арча или место старта",toPh:"Водопад Ак-Сай, пик, озеро…",search:"Найти",notFound:"Не нашли «{q}». Попробуйте иначе или выберите на карте",farNote:"Похоже, часть пути вы проедете на машине ({d} км по прямой). Для точного расчёта укажите, откуда начинается пеший маршрут.",orMap:"или нажмите на карте",custom:"Свой маршрут",customSub:"Любое место в Кыргызстане: выберите старт и цель на карте",tapA:"Нажмите на карте точку СТАРТА (A)",tapB:"Теперь нажмите точку ЦЕЛИ (B)",reset:"Сбросить",myLoc:"📍 Я здесь (старт)",outside:"Точка вне Кыргызстана",approx:"Расчёт примерный: прямая линия × 1.3 и правило Нейсмита. Это не трек тропы.",needAB:"Выберите на карте старт и цель",calcRoute:"Считаем высоты…",elevErr:"Не удалось получить высоты, попробуйте ещё раз",locErr:"Не удалось определить местоположение",startElev:"Старт",goalElev:"Цель",newPlan:"+ Новый план",shareTg:"📤 Отправить в Telegram",copy:"Копировать",copied:"Скопировано ✓",connectMe:"📍 Подключить мой Telegram",connectHint:"Чтобы делиться геопозицией и отметиться кнопкой «Я вернулся» прямо в боте.",shareText:"Я иду в горы. Нажми «Start», чтобы бот предупредил тебя, если я не вернусь вовремя.",emergency:"SOS",eyebrow1:"Планируйте безопасно",h1a:"Горы Кыргызстана —",h1b:"без лишнего риска",
+ru:{fullMap:"⛶ На весь экран",mapDone:"Готово",mapHint:"Выберите маршрут на карте или нажмите «Свой маршрут»",retry:"Повторить",aPh:"Не знаете? Оставьте пустым — подберём сами",findingA:"Ищем ближайшее начало тропы…",autoNote:"Начало тропы подобрано автоматически: {type} в {d} км от цели. Проверьте на карте, можно изменить.",noTrailhead:"Не нашли дорогу рядом с целью. Укажите, где начинаете пешком, или нажмите на карте.",th_trailhead:"начало тропы",th_parking:"парковка",th_road:"конец дороги",autoA:"Начало тропы (авто)",carFrom:"🚗 Откуда едете (по желанию)",carPh:"Бишкек, Каракол…",walkFrom:"🥾 Где начинаете пешком (A)",goal:"🏁 Цель (B)",drive:"🚗 На машине: ~{km} км, ~{t}",leaveBy:"Выезжайте из {p} в {t}",leaveSub:"Дорога ~{d}, чтобы начать пешком в {s}. Самый поздний выезд: {l}",needGoal:"Теперь укажите цель (B)",hm:"{h} ч {m} мин",mOnly:"{m} мин",from:"Откуда",to:"Куда",fromPh:"Бишкек — Ала-Арча или место старта",toPh:"Водопад Ак-Сай, пик, озеро…",search:"Найти",notFound:"Не нашли «{q}». Попробуйте иначе или выберите на карте",farNote:"Похоже, часть пути вы проедете на машине ({d} км по прямой). Для точного расчёта укажите, откуда начинается пеший маршрут.",orMap:"или нажмите на карте",custom:"Свой маршрут",customSub:"Любое место в Кыргызстане: выберите старт и цель на карте",tapA:"Нажмите на карте точку СТАРТА (A)",tapB:"Теперь нажмите точку ЦЕЛИ (B)",reset:"Сбросить",myLoc:"📍 Я здесь (старт)",outside:"Точка вне Кыргызстана",approx:"Расчёт примерный: прямая линия × 1.3 и правило Нейсмита. Это не трек тропы.",needAB:"Выберите на карте старт и цель",calcRoute:"Считаем высоты…",elevErr:"Не удалось получить высоты, попробуйте ещё раз",locErr:"Не удалось определить местоположение",startElev:"Старт",goalElev:"Цель",newPlan:"+ Новый план",shareTg:"📤 Отправить в Telegram",copy:"Копировать",copied:"Скопировано ✓",connectMe:"📍 Подключить мой Telegram",connectHint:"Чтобы делиться геопозицией и отметиться кнопкой «Я вернулся» прямо в боте.",shareText:"Я иду в горы. Нажми «Start», чтобы бот предупредил тебя, если я не вернусь вовремя.",emergency:"SOS",eyebrow1:"Планируйте безопасно",h1a:"Горы Кыргызстана —",h1b:"без лишнего риска",
  lead:"Риск маршрута на сегодня, что взять с собой и тревога близким, если вы не вернулись.",
  date:"Дата",start:"Выход в",exp:"Опыт в горах",beginner:"Новичок",intermediate:"Хожу иногда",experienced:"Опытный",
  crampons:"Есть шипы на обувь для льда",alone:"Иду один",check:"Проверить риск",calc:"Считаем риск…",
@@ -338,7 +355,7 @@ ru:{retry:"Повторить",aPh:"Не знаете? Оставьте пуст
  routesErr:"Не удалось загрузить маршруты. Сервер запущен?",riskErr:"Не получилось посчитать риск",
  dangerSmall:"Экстренная служба · Кыргызстан",danger:"В опасности? Звоните 112",call:"Позвонить",
  footer:"Подсказка, а не гарантия безопасности. Всегда оценивайте условия на месте.",namePh:"Айгерим"},
-ky:{retry:"Кайталоо",aPh:"Билбейсизби? Бош калтырыңыз — өзүбүз тандайбыз",findingA:"Жакынкы жолдун башталышын издеп жатабыз…",autoNote:"Жолдун башталышы автоматтык түрдө тандалды: максаттан {d} км аралыкта {type}. Картадан текшериңиз, өзгөртсөңүз болот.",noTrailhead:"Максаттын жанынан жол табылган жок. Жөө кайдан баштаганыңызды көрсөтүңүз же картадан басыңыз.",th_trailhead:"жолдун башталышы",th_parking:"унаа токтотуучу жай",th_road:"жолдун аягы",autoA:"Жолдун башталышы (авто)",carFrom:"🚗 Кайдан барасыз (каалоо боюнча)",carPh:"Бишкек, Каракол…",walkFrom:"🥾 Жөө кайдан баштайсыз (A)",goal:"🏁 Максат (B)",drive:"🚗 Машина менен: ~{km} км, ~{t}",leaveBy:"{p} шаарынан {t} чыгыңыз",leaveSub:"Жол ~{d}, жөө {s} баштоо үчүн. Эң кеч чыгуу: {l}",needGoal:"Эми максатты көрсөтүңүз (B)",hm:"{h} саат {m} мүн",mOnly:"{m} мүн",from:"Кайдан",to:"Кайда",fromPh:"Бишкек — Ала-Арча же башталыш жери",toPh:"Ак-Сай шаркыратмасы, чоку, көл…",search:"Издөө",notFound:"«{q}» табылган жок. Башкача жазып көрүңүз же картадан тандаңыз",farNote:"Жолдун бир бөлүгүн машина менен өтөсүз окшойт (түз {d} км). Так эсеп үчүн жөө жүрүш башталган жерди көрсөтүңүз.",orMap:"же картадан басыңыз",custom:"Өз маршрутум",customSub:"Кыргызстандын каалаган жери: картадан башталышын жана максатын тандаңыз",tapA:"Картадан БАШТАЛЫШ чекитин басыңыз (A)",tapB:"Эми МАКСАТ чекитин басыңыз (B)",reset:"Тазалоо",myLoc:"📍 Мен бул жердемин (башталыш)",outside:"Чекит Кыргызстандан тышкары",approx:"Болжолдуу эсеп: түз сызык × 1.3 жана Нейсмит эрежеси. Бул жолдун треги эмес.",needAB:"Картадан башталышты жана максатты тандаңыз",calcRoute:"Бийиктиктер эсептелүүдө…",elevErr:"Бийиктиктерди алуу мүмкүн болгон жок, кайра аракет кылыңыз",locErr:"Жайгашкан жерди аныктоо мүмкүн болгон жок",startElev:"Башталыш",goalElev:"Максат",newPlan:"+ Жаңы план",shareTg:"📤 Telegram аркылуу жөнөтүү",copy:"Көчүрүү",copied:"Көчүрүлдү ✓",connectMe:"📍 Менин Telegram'ымды туташтыруу",connectHint:"Геопозицияны бөлүшүү жана боттон «Мен кайтып келдим» баскычын басуу үчүн.",shareText:"Мен тоого барам. Убагында кайтпасам, бот сага кабар бериши үчүн «Start» бас.",emergency:"SOS",eyebrow1:"Коопсуз пландаңыз",h1a:"Кыргызстандын тоолору —",h1b:"ашыкча тобокелсиз",
+ky:{fullMap:"⛶ Толук экран",mapDone:"Даяр",mapHint:"Картадан маршрут тандаңыз же «Өз маршрутум» басыңыз",retry:"Кайталоо",aPh:"Билбейсизби? Бош калтырыңыз — өзүбүз тандайбыз",findingA:"Жакынкы жолдун башталышын издеп жатабыз…",autoNote:"Жолдун башталышы автоматтык түрдө тандалды: максаттан {d} км аралыкта {type}. Картадан текшериңиз, өзгөртсөңүз болот.",noTrailhead:"Максаттын жанынан жол табылган жок. Жөө кайдан баштаганыңызды көрсөтүңүз же картадан басыңыз.",th_trailhead:"жолдун башталышы",th_parking:"унаа токтотуучу жай",th_road:"жолдун аягы",autoA:"Жолдун башталышы (авто)",carFrom:"🚗 Кайдан барасыз (каалоо боюнча)",carPh:"Бишкек, Каракол…",walkFrom:"🥾 Жөө кайдан баштайсыз (A)",goal:"🏁 Максат (B)",drive:"🚗 Машина менен: ~{km} км, ~{t}",leaveBy:"{p} шаарынан {t} чыгыңыз",leaveSub:"Жол ~{d}, жөө {s} баштоо үчүн. Эң кеч чыгуу: {l}",needGoal:"Эми максатты көрсөтүңүз (B)",hm:"{h} саат {m} мүн",mOnly:"{m} мүн",from:"Кайдан",to:"Кайда",fromPh:"Бишкек — Ала-Арча же башталыш жери",toPh:"Ак-Сай шаркыратмасы, чоку, көл…",search:"Издөө",notFound:"«{q}» табылган жок. Башкача жазып көрүңүз же картадан тандаңыз",farNote:"Жолдун бир бөлүгүн машина менен өтөсүз окшойт (түз {d} км). Так эсеп үчүн жөө жүрүш башталган жерди көрсөтүңүз.",orMap:"же картадан басыңыз",custom:"Өз маршрутум",customSub:"Кыргызстандын каалаган жери: картадан башталышын жана максатын тандаңыз",tapA:"Картадан БАШТАЛЫШ чекитин басыңыз (A)",tapB:"Эми МАКСАТ чекитин басыңыз (B)",reset:"Тазалоо",myLoc:"📍 Мен бул жердемин (башталыш)",outside:"Чекит Кыргызстандан тышкары",approx:"Болжолдуу эсеп: түз сызык × 1.3 жана Нейсмит эрежеси. Бул жолдун треги эмес.",needAB:"Картадан башталышты жана максатты тандаңыз",calcRoute:"Бийиктиктер эсептелүүдө…",elevErr:"Бийиктиктерди алуу мүмкүн болгон жок, кайра аракет кылыңыз",locErr:"Жайгашкан жерди аныктоо мүмкүн болгон жок",startElev:"Башталыш",goalElev:"Максат",newPlan:"+ Жаңы план",shareTg:"📤 Telegram аркылуу жөнөтүү",copy:"Көчүрүү",copied:"Көчүрүлдү ✓",connectMe:"📍 Менин Telegram'ымды туташтыруу",connectHint:"Геопозицияны бөлүшүү жана боттон «Мен кайтып келдим» баскычын басуу үчүн.",shareText:"Мен тоого барам. Убагында кайтпасам, бот сага кабар бериши үчүн «Start» бас.",emergency:"SOS",eyebrow1:"Коопсуз пландаңыз",h1a:"Кыргызстандын тоолору —",h1b:"ашыкча тобокелсиз",
  lead:"Бүгүнкү маршруттун тобокели, эмне алуу керек жана кайтпай калсаңыз жакындарыңызга эскертүү.",
  date:"Күнү",start:"Чыгуу убактысы",exp:"Тоодогу тажрыйба",beginner:"Жаңы баштаган",intermediate:"Кээде барам",experienced:"Тажрыйбалуу",
  crampons:"Бут кийимге муз үчүн шиптер бар",alone:"Жалгыз барам",check:"Тобокелди текшерүү",calc:"Эсептеп жатабыз…",
@@ -374,7 +391,7 @@ ky:{retry:"Кайталоо",aPh:"Билбейсизби? Бош калтыры�
  routesErr:"Маршруттар жүктөлгөн жок. Сервер иштеп жатабы?",riskErr:"Тобокелди эсептей алган жокпуз",
  dangerSmall:"Тез жардам кызматы · Кыргызстан",danger:"Коркунучтабы? 112ге чалыңыз",call:"Чалуу",
  footer:"Бул кеңеш гана, коопсуздукка кепилдик эмес. Шарттарды ар дайым жеринде баалаңыз.",namePh:"Айгерим"},
-en:{retry:"Retry",aPh:"Not sure? Leave empty, we'll pick it",findingA:"Looking for the nearest trailhead…",autoNote:"Trailhead picked automatically: {type} {d} km from the goal. Check it on the map; you can change it.",noTrailhead:"No road found near the goal. Enter where you start walking, or tap the map.",th_trailhead:"trailhead",th_parking:"parking",th_road:"end of road",autoA:"Trailhead (auto)",carFrom:"🚗 Driving from (optional)",carPh:"Bishkek, Karakol…",walkFrom:"🥾 Where you start walking (A)",goal:"🏁 Goal (B)",drive:"🚗 By car: ~{km} km, ~{t}",leaveBy:"Leave {p} at {t}",leaveSub:"~{d} drive to start walking at {s}. Latest departure: {l}",needGoal:"Now enter the goal (B)",hm:"{h} h {m} min",mOnly:"{m} min",from:"From",to:"To",fromPh:"Bishkek — Ala-Archa or the start point",toPh:"Ak-Sai waterfall, peak, lake…",search:"Find",notFound:"Couldn't find “{q}”. Try another spelling or tap the map",farNote:"Looks like part of the way is by car ({d} km straight). For an accurate estimate, enter where the walk starts.",orMap:"or tap the map",custom:"Custom route",customSub:"Anywhere in Kyrgyzstan: pick start and goal on the map",tapA:"Tap the START point on the map (A)",tapB:"Now tap the GOAL point (B)",reset:"Reset",myLoc:"📍 I'm here (start)",outside:"Point is outside Kyrgyzstan",approx:"Approximate: straight line × 1.3 and Naismith's rule. Not a trail track.",needAB:"Pick start and goal on the map",calcRoute:"Getting elevations…",elevErr:"Couldn't get elevations, try again",locErr:"Couldn't get your location",startElev:"Start",goalElev:"Goal",newPlan:"+ New plan",shareTg:"📤 Send via Telegram",copy:"Copy",copied:"Copied ✓",connectMe:"📍 Connect my Telegram",connectHint:"To share your live location and press “I'm back” right in the bot.",shareText:"I'm going hiking. Tap Start so the bot can alert you if I don't come back on time.",emergency:"SOS",eyebrow1:"Plan safely",h1a:"Hike Kyrgyzstan's peaks",h1b:"safely & prepared",
+en:{fullMap:"⛶ Full screen",mapDone:"Done",mapHint:"Pick a route on the map or tap «Custom route»",retry:"Retry",aPh:"Not sure? Leave empty, we'll pick it",findingA:"Looking for the nearest trailhead…",autoNote:"Trailhead picked automatically: {type} {d} km from the goal. Check it on the map; you can change it.",noTrailhead:"No road found near the goal. Enter where you start walking, or tap the map.",th_trailhead:"trailhead",th_parking:"parking",th_road:"end of road",autoA:"Trailhead (auto)",carFrom:"🚗 Driving from (optional)",carPh:"Bishkek, Karakol…",walkFrom:"🥾 Where you start walking (A)",goal:"🏁 Goal (B)",drive:"🚗 By car: ~{km} km, ~{t}",leaveBy:"Leave {p} at {t}",leaveSub:"~{d} drive to start walking at {s}. Latest departure: {l}",needGoal:"Now enter the goal (B)",hm:"{h} h {m} min",mOnly:"{m} min",from:"From",to:"To",fromPh:"Bishkek — Ala-Archa or the start point",toPh:"Ak-Sai waterfall, peak, lake…",search:"Find",notFound:"Couldn't find “{q}”. Try another spelling or tap the map",farNote:"Looks like part of the way is by car ({d} km straight). For an accurate estimate, enter where the walk starts.",orMap:"or tap the map",custom:"Custom route",customSub:"Anywhere in Kyrgyzstan: pick start and goal on the map",tapA:"Tap the START point on the map (A)",tapB:"Now tap the GOAL point (B)",reset:"Reset",myLoc:"📍 I'm here (start)",outside:"Point is outside Kyrgyzstan",approx:"Approximate: straight line × 1.3 and Naismith's rule. Not a trail track.",needAB:"Pick start and goal on the map",calcRoute:"Getting elevations…",elevErr:"Couldn't get elevations, try again",locErr:"Couldn't get your location",startElev:"Start",goalElev:"Goal",newPlan:"+ New plan",shareTg:"📤 Send via Telegram",copy:"Copy",copied:"Copied ✓",connectMe:"📍 Connect my Telegram",connectHint:"To share your live location and press “I'm back” right in the bot.",shareText:"I'm going hiking. Tap Start so the bot can alert you if I don't come back on time.",emergency:"SOS",eyebrow1:"Plan safely",h1a:"Hike Kyrgyzstan's peaks",h1b:"safely & prepared",
  lead:"Today's route risk, what to pack, and an alert to your family if you don't come back.",
  date:"Date",start:"Start at",exp:"Mountain experience",beginner:"Beginner",intermediate:"Sometimes hike",experienced:"Experienced",
  crampons:"I have ice spikes for my boots",alone:"I'm going alone",check:"Check risk",calc:"Calculating…",
@@ -496,6 +513,7 @@ function driveInfo(){                               // mountain roads: x1.4 of s
   return {km, min};
 }
 const fmtDur = min => min >= 60 ? T("hm", {h: Math.floor(min / 60), m: min % 60}) : T("mOnly", {m: min});
+const totalDur = h => { const min = Math.round(h * 4) * 15; return min % 60 ? fmtDur(min) : `${min / 60} ${T("h")}`; };
 const minusMin = (hhmm, min) => { const [h, m] = hhmm.split(":").map(Number); const t = ((h * 60 + m - min) % 1440 + 1440) % 1440;
   return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
 // Simplified Kyrgyzstan border (lat, lon). A plain box let in Almaty, Andijan, Kashgar.
@@ -696,7 +714,27 @@ async function autoTrailhead(){
   afterPick();
 }
 
+function mapStepText(){
+  if (!selected) return esc(T("mapHint"));
+  if (!selected.custom) return esc("✓ " + rname(selected)) + `<span class="err" style="color:var(--muted,#667)">${esc(T("mapHint"))}</span>`;
+  const c = CUSTOM;
+  const step = c.finding ? T("findingA") : !c.a ? T("tapA") : !c.b ? T("tapB") : c.busy ? T("calcRoute")
+             : c.ready ? `✓ ${c.distance_km} ${T("km")}, +${c.gain_m} ${T("m")}, ~${totalDur(c.up_h + c.down_h)}` : "";
+  return esc(step) + (c.err ? `<span class="err">${esc(c.err)}</span>` : "");
+}
+function updateMapBar(){ if ($("#mapstep")) $("#mapstep").innerHTML = mapStepText(); }
+function setMapFull(on){
+  $("#mapwrap").classList.toggle("full", on); document.body.classList.toggle("mapopen", on);
+  if (map){
+    if (on && !map.zoomControl){ map.zoomControl = L.control.zoom({position:"bottomright"}).addTo(map); }
+    if (!on && map.zoomControl){ map.removeControl(map.zoomControl); map.zoomControl = null; }
+    setTimeout(() => map.invalidateSize(), 60);
+  }
+  updateMapBar();
+  if (!on) $("#mapwrap").scrollIntoView({block:"start"});
+}
 function renderCustom(){
+  updateMapBar();
   const el = $("#cpanel");
   if (!selected || !selected.custom){ el.style.display = "none"; return; }
   const c = CUSTOM; el.style.display = "";
@@ -723,7 +761,7 @@ function renderCustom(){
     ${c.ready ? `<div class="stats" style="border:0;padding:0">
         <div><small>${T("dist")}</small><b>${c.distance_km} ${T("km")}</b></div>
         <div><small>${T("gain")}</small><b>+${c.gain_m} ${T("m")}</b></div>
-        <div><small>${T("dur")}</small><b>~${c.up_h + c.down_h} ${T("h")}</b></div></div>
+        <div><small>${T("dur")}</small><b>~${totalDur(c.up_h + c.down_h)}</b></div></div>
       <div class="meta">${T("startElev")}: ${Math.round(c.ea)} ${T("m")} · ${T("goalElev")}: ${Math.round(c.eb)} ${T("m")} ·
         <span class="badge ${c.difficulty}">${T(c.difficulty)}</span></div>
       <div class="meta">ⓘ ${T("approx")}</div>` : ""}
@@ -756,7 +794,7 @@ function renderRoutes(){
       <div class="stats">
         <div><small>${T("dist")}</small><b>${r.distance_km} ${T("km")}</b></div>
         <div><small>${T("gain")}</small><b>+${r.gain_m} ${T("m")}</b></div>
-        <div><small>${T("dur")}</small><b>~${r.up_h + r.down_h} ${T("h")}</b></div>
+        <div><small>${T("dur")}</small><b>~${totalDur(r.up_h + r.down_h)}</b></div>
       </div>
       ${r._avg ? `<div class="rating" style="margin-top:8px"><b>★</b> ${r._avg} · ${r._count}</div>` : ""}
     </button>`).join("");
@@ -790,12 +828,15 @@ async function init(){
   routes.forEach(async r => {
     try { const d = await (await fetch(`${API}/reviews/${r.id}`)).json(); r._avg = d.avg_rating; r._count = d.count; renderRoutes(); } catch(e){}
   });
+  $("#mapfull").onclick = () => setMapFull(true);
+  $("#mapdone").onclick = () => setMapFull(false);
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#mapwrap").classList.contains("full")) setMapFull(false); });
   if (window.L){
     map = L.map("map", {zoomControl:false, attributionControl:false}).setView(selected.start, 10);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:17}).addTo(map);
     routes.forEach(r => { markers[r.id] = L.marker(r.start).addTo(map).bindTooltip(rname(r)).on("click", () => selectRoute(r.id)); });
     map.on("click", e => { if (selected && selected.custom) setPoint(e.latlng.lat, e.latlng.lng); });
-  } else { $("#map").style.display = "none"; }
+  } else { $("#mapwrap").style.display = "none"; }
 }
 
 async function checkRisk(){
