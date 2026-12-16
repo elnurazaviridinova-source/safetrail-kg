@@ -485,7 +485,9 @@ async function post(path, data){
 }
 
 // --- custom route (A -> B on the map) -----------------------------------------
-const CUSTOM = {id:"custom", custom:true, car:null, a:null, b:null, ea:null, eb:null, ready:false, busy:false, err:""};
+const CUSTOM = {id:"custom", custom:true, car:null, a:null, b:null, ea:null, eb:null, ready:false, busy:false, err:"", draft:{}};
+// Text the person typed but has not searched yet survives every redraw of the panel.
+const fieldText = (k, name) => CUSTOM.draft[k] ?? name ?? "";
 let mA = null, mB = null, mC = null, line = null, carLine = null;
 function driveInfo(){                               // mountain roads: x1.4 of straight line, ~45 km/h, +15 min parking
   if (!CUSTOM.car || !CUSTOM.a) return null;
@@ -526,7 +528,8 @@ async function fetchElevations(){
   const c = CUSTOM;
   // Walking start too far from the goal: that part is by car. Move it to "driving from" and pick a trailhead.
   if (haversine(c.a, c.b) > 25){
-    if (!c.car && !c.auto){ c.car = c.a; c.nameCar = c.nameA; }   // an auto trailhead is never a "driving from" place
+    if (!c.car && !c.auto){ c.car = c.a; c.nameCar = c.nameA; delete c.draft.car; }
+    delete c.draft.a;   // an auto trailhead is never a "driving from" place
     c.a = null; c.nameA = ""; c.auto = null; autoTrailhead(); return;
   }
   c.busy = true; c.err = ""; c.ready = false; renderCustom();
@@ -553,8 +556,9 @@ function drawCustom(){
 }
 function setPoint(lat, lon){
   if (!inKG(lat, lon)){ CUSTOM.err = T("outside"); renderCustom(); return; }
-  if (!CUSTOM.a || (CUSTOM.a && CUSTOM.b)){ CUSTOM.a = [lat, lon]; CUSTOM.b = null; CUSTOM.ready = false; CUSTOM.nameA = ""; CUSTOM.nameB = ""; CUSTOM.auto = null; }
-  else { CUSTOM.b = [lat, lon]; CUSTOM.nameB = ""; }
+  if (!CUSTOM.a || (CUSTOM.a && CUSTOM.b)){ CUSTOM.a = [lat, lon]; CUSTOM.b = null; CUSTOM.ready = false; CUSTOM.nameA = ""; CUSTOM.nameB = ""; CUSTOM.auto = null;
+    delete CUSTOM.draft.a; delete CUSTOM.draft.b; }
+  else { CUSTOM.b = [lat, lon]; CUSTOM.nameB = ""; delete CUSTOM.draft.b; }
   CUSTOM.err = ""; drawCustom(); renderCustom();
   if (CUSTOM.a && CUSTOM.b) fetchElevations();
 }
@@ -618,16 +622,16 @@ async function searchField(which){
     else if (haversine([found[0].lat, found[0].lon], [found[1].lat, found[1].lon]) > 25){
       setNamed("car", found[0]); setNamed("a", found[1]); CUSTOM.b = null; CUSTOM.nameB = "";
     } else { setNamed("a", found[0]); setNamed("b", found[1]); }
-    afterPick(); return;
+    delete CUSTOM.draft[which]; afterPick(); return;
   }
   const list = await geocode(q), box = $(FIELD[which][1]);
   if (!list.length){ CUSTOM.err = T("notFound", {q}); renderCustom(); return; }
   box.innerHTML = `<div class="sugg">${list.map((o, i) => `<button data-i="${i}">${o.icon ? o.icon + " " : ""}${esc(o.name)}<small>${esc(o.sub)}</small></button>`).join("")}</div>`;
   box.querySelectorAll("button").forEach(b => b.onclick = () => { box.innerHTML = ""; setNamed(which, list[+b.dataset.i]); afterPick(); });
 }
-function setNamed(which, o){ CUSTOM[which] = [o.lat, o.lon]; CUSTOM[FIELD[which][2]] = o.name; CUSTOM.err = "";
+function setNamed(which, o){ CUSTOM[which] = [o.lat, o.lon]; CUSTOM[FIELD[which][2]] = o.name; CUSTOM.err = ""; delete CUSTOM.draft[which];
   if (which === "a") CUSTOM.auto = null;
-  if (which === "b" && CUSTOM.auto){ CUSTOM.a = null; CUSTOM.nameA = ""; CUSTOM.auto = null; }  // new goal: pick its own trailhead
+  if (which === "b" && CUSTOM.auto){ CUSTOM.a = null; CUSTOM.nameA = ""; CUSTOM.auto = null; delete CUSTOM.draft.a; }  // new goal: pick its own trailhead
   CUSTOM.ready = false; }
 function afterPick(){
   if (CUSTOM.b && !CUSTOM.a && !CUSTOM.finding){ autoTrailhead(); return; }
@@ -688,7 +692,7 @@ async function autoTrailhead(){
   const th = await findTrailhead(c.b);
   c.finding = false;
   if (!th){ c.err = T("noTrailhead"); renderCustom(); return; }
-  c.a = [th.lat, th.lon]; c.nameA = T("autoA"); c.auto = {type: th.type, d: Math.round(th.d * 10) / 10};
+  c.a = [th.lat, th.lon]; c.nameA = T("autoA"); delete c.draft.a; c.auto = {type: th.type, d: Math.round(th.d * 10) / 10};
   afterPick();
 }
 
@@ -699,15 +703,17 @@ function renderCustom(){
   const step = c.finding ? T("findingA") : !c.a ? T("tapA") : !c.b ? T("tapB") : c.busy ? T("calcRoute") : "";
   const far = c.ready && haversine(c.a, c.b) > 25;
   const dr = driveInfo();
+  const act = document.activeElement, focusId = act && el.contains(act) && act.tagName === "INPUT" ? act.id : null;
+  const caret = focusId ? [act.selectionStart, act.selectionEnd] : null;
   el.innerHTML = `
     <div class="geo"><label for="c-car" style="margin-top:0">${T("carFrom")}</label>
-      <div class="row"><input id="c-car" placeholder="${T("carPh")}" value="${esc(c.nameCar || "")}"><button class="btn dark go" id="c-fc">${T("search")}</button></div>
+      <div class="row"><input id="c-car" placeholder="${T("carPh")}" value="${esc(fieldText("car", c.nameCar))}"><button class="btn dark go" id="c-fc">${T("search")}</button></div>
       <div id="s-car"></div></div>
     <div class="geo"><label for="c-from">${T("walkFrom")}</label>
-      <div class="row"><input id="c-from" placeholder="${T("aPh")}" value="${esc(c.nameA || "")}"><button class="btn dark go" id="c-fa">${T("search")}</button></div>
+      <div class="row"><input id="c-from" placeholder="${T("aPh")}" value="${esc(fieldText("a", c.nameA))}"><button class="btn dark go" id="c-fa">${T("search")}</button></div>
       <div id="s-from"></div></div>
     <div class="geo"><label for="c-to">${T("goal")}</label>
-      <div class="row"><input id="c-to" placeholder="${T("toPh")}" value="${esc(c.nameB || "")}"><button class="btn dark go" id="c-fb">${T("search")}</button></div>
+      <div class="row"><input id="c-to" placeholder="${T("toPh")}" value="${esc(fieldText("b", c.nameB))}"><button class="btn dark go" id="c-fb">${T("search")}</button></div>
       <div id="s-to"></div></div>
     <div class="meta" style="margin:6px 0 10px">${T("orMap")} ↑</div>
     ${step ? `<div class="step">${step}</div>` : ""}
@@ -729,7 +735,9 @@ function renderCustom(){
   $("#c-car").onkeydown = e => { if (e.key === "Enter") searchField("car"); };
   $("#c-from").onkeydown = e => { if (e.key === "Enter") searchField("a"); };
   $("#c-to").onkeydown = e => { if (e.key === "Enter") searchField("b"); };
-  $("#c-reset").onclick = () => { Object.assign(CUSTOM, {car:null, a:null, b:null, nameCar:"", nameA:"", nameB:"", ready:false, err:"", auto:null}); drawCustom(); renderCustom(); renderRoutes(); };
+  [["#c-car", "car"], ["#c-from", "a"], ["#c-to", "b"]].forEach(([id, k]) => $(id).oninput = e => { CUSTOM.draft[k] = e.target.value; });
+  if (focusId && $("#" + focusId)){ const f = $("#" + focusId); f.focus(); try { f.setSelectionRange(caret[0], caret[1]); } catch(e){} }
+  $("#c-reset").onclick = () => { Object.assign(CUSTOM, {car:null, a:null, b:null, nameCar:"", nameA:"", nameB:"", ready:false, err:"", auto:null, draft:{}}); drawCustom(); renderCustom(); renderRoutes(); };
   $("#c-loc").onclick = () => {
     if (!navigator.geolocation){ CUSTOM.err = T("locErr"); renderCustom(); return; }
     navigator.geolocation.getCurrentPosition(
