@@ -1,45 +1,1041 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Workshop Finder</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Safe Trail KG</title>
+<meta name="theme-color" content="#1C3A2C">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
-  body { font-family: Arial, sans-serif; background: #f4f6fb; margin: 0; padding: 40px 16px; }
-  .box { max-width: 520px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
-  h1 { margin-top: 0; color: #1d2b53; }
-  input { width: 100%; padding: 10px 12px; font-size: 16px; border: 1px solid #ccd; border-radius: 8px; box-sizing: border-box; }
-  ul { list-style: none; padding: 0; }
-  li { padding: 12px; margin-top: 10px; border-radius: 8px; background: #eef2ff; }
-  li b { display: block; color: #1d2b53; }
-  li span { color: #555; font-size: 14px; }
-  .empty { color: #888; margin-top: 12px; }
+  :root{
+    --bg:#F5F4EF; --card:#FFFFFF; --ink:#16271E; --muted:#6B7570; --line:#E6E3DA; --soft:#F0EFE8;
+    --green:#1C3A2C; --green-2:#2B5440; --orange:#F26B1D; --orange-2:#D95A10;
+    --low:#4BA672; --low-bg:#E6F4EC; --med:#E2AC2A; --med-ink:#8A6410; --med-bg:#FDF6E3;
+    --high:#D25A42; --high-bg:#FBE9E5; --danger:#7E2F22;
+    --r:16px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font:15px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  button{font-family:inherit}
+  .app{max-width:480px;margin:0 auto;min-height:100vh}
+
+  /* header */
+  header{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);
+    border-bottom:1px solid var(--line);padding:10px 16px;display:flex;align-items:center;gap:10px}
+  .logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:18px;letter-spacing:-.02em;color:var(--green);margin-right:auto}
+  .logo img{width:36px;height:36px}
+  .langs{display:flex;font-size:12px;font-weight:700;color:var(--muted)}
+  .langs button{background:none;border:0;padding:4px 5px;color:inherit;cursor:pointer}
+  .langs button.on{color:var(--green)}
+  .sos{display:flex;align-items:center;gap:6px;border:1.5px solid var(--orange);color:var(--orange);border-radius:10px;
+    padding:5px 9px;text-decoration:none;font-weight:800;font-size:14px;line-height:1.1}
+  .sos small{display:block;font-size:8px;letter-spacing:.08em;font-weight:700}
+  .progress{height:3px;background:var(--line)}
+  .progress i{display:block;height:100%;background:var(--orange);transition:width .3s;width:25%}
+
+  main{padding:18px 16px 8px}
+  .screen{display:none}.screen.active{display:block}
+  .eyebrow{color:var(--orange);font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;margin:0 0 4px}
+  h1{font-size:30px;line-height:1.1;font-weight:800;letter-spacing:-.03em;color:var(--green);margin:0 0 6px}
+  h1 em{font-style:normal;color:var(--orange)}
+  .lead{color:var(--muted);margin:0 0 16px}
+  h2{font-size:22px;font-weight:800;letter-spacing:-.02em;color:var(--green);margin:0 0 12px}
+  h3{font-size:16px;font-weight:700;margin:0 0 10px;color:var(--green)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:12px}
+  .back{background:none;border:0;color:var(--green);font-weight:600;padding:0;margin-bottom:12px;cursor:pointer;font-size:14px}
+
+  /* routes */
+  #map{height:170px;border-radius:var(--r);border:1px solid var(--line);margin-bottom:12px;z-index:0}
+  #mapwrap{position:relative}
+  #mapfull{position:absolute;top:8px;right:8px;z-index:500;border:0;border-radius:10px;padding:7px 11px;
+    background:rgba(255,255,255,.95);color:var(--green);font:600 13px Inter,system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.2);cursor:pointer}
+  #mapbar{display:none}
+  #mapwrap.full{position:fixed;inset:0;z-index:9999;background:#fff;display:flex;flex-direction:column}
+  #mapwrap.full #map{flex:1;height:auto;margin:0;border:0;border-radius:0}
+  #mapwrap.full #mapfull{display:none}
+  #mapwrap.full #mapbar{display:flex;gap:10px;align-items:center;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));
+    background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.12);z-index:1}
+  #mapstep{flex:1;font-weight:700;color:var(--green);font-size:15px;line-height:1.3}
+  #mapstep .err{color:#B3261E;font-weight:600;display:block;margin-top:2px}
+  #mapdone{border:0;border-radius:10px;padding:10px 16px;background:var(--green);color:#fff;font:700 15px Inter,system-ui,sans-serif;cursor:pointer}
+  body.mapopen{overflow:hidden}
+  .routes{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+  .route{display:block;width:100%;text-align:left;background:var(--card);border:1.5px solid var(--line);border-radius:var(--r);
+    padding:14px;cursor:pointer;color:inherit;transition:border-color .15s,box-shadow .15s}
+  .route.sel{border-color:var(--green);box-shadow:0 6px 18px rgba(28,58,44,.12)}
+  .route .top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+  .route .name{font-weight:700;font-size:16px;color:var(--green)}
+  .badge{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:6px;white-space:nowrap}
+  .badge.easy{background:var(--low-bg);color:#2E7D4F}.badge.moderate{background:var(--med-bg);color:var(--med-ink)}
+  .badge.hard{background:var(--high-bg);color:#A63A26}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--line);padding-top:10px}
+  .stats div+div{border-left:1px solid var(--line);padding-left:10px}
+  .stats small{display:block;color:var(--muted);font-size:11px}
+  .stats b{font-size:15px;color:var(--green)}
+  .rating{font-size:12px;color:var(--muted)}.rating b{color:#E0A526}
+
+  .route.custom{border-style:dashed;background:#FBFAF6}
+  .route.custom.sel{border-style:solid;background:#fff}
+  .cpanel{background:#fff;border:1.5px solid var(--green);border-radius:var(--r);padding:14px;margin:-2px 0 12px}
+  .cpanel .step{font-weight:700;color:var(--green);margin-bottom:8px}
+  .cpanel .tools{display:flex;gap:8px;margin-top:10px}
+  .cpanel .tools button{flex:1;margin:0;padding:10px;font-size:13px}
+  .geo{position:relative;margin-top:6px}
+  .geo .row{gap:6px}.geo input{padding:10px 11px}
+  .geo .go{flex:none;width:auto;margin:0;padding:0 14px;font-size:14px}
+  .sugg{position:absolute;left:0;right:0;top:100%;z-index:20;background:#fff;border:1px solid var(--line);border-radius:12px;
+    box-shadow:0 10px 24px rgba(0,0,0,.12);margin-top:4px;overflow:hidden}
+  .sugg button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 12px;font-size:14px;cursor:pointer;color:var(--ink)}
+  .sugg button:last-child{border:0}.sugg small{color:var(--muted);display:block;font-size:12px}
+  .pin{width:28px;height:28px;border-radius:50%;color:#fff;font-weight:800;display:grid;place-items:center;border:3px solid #fff;
+    box-shadow:0 2px 8px rgba(0,0,0,.3);font-size:13px}
+  .pin.a{background:var(--green)}.pin.b{background:var(--orange)}.pin.c{background:#5E6B66;font-size:14px}
+  label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin:12px 0 5px}
+  input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fff;color:var(--ink)}
+  textarea{min-height:70px;resize:vertical}
+  .row{display:flex;gap:10px}.row>div{flex:1}
+  .toggle{display:flex;align-items:center;gap:10px;margin:12px 0 0;font-size:14px;font-weight:500;color:var(--ink)}
+  .toggle input{width:20px;height:20px;accent-color:var(--green);flex:none}
+
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:14px;padding:15px;
+    font-size:16px;font-weight:700;cursor:pointer;margin-top:12px}
+  .btn.primary{background:var(--orange);color:#fff;box-shadow:0 8px 20px rgba(242,107,29,.28)}
+  .btn.primary:active{background:var(--orange-2)}
+  .btn.dark{background:var(--green);color:#fff}
+  .btn.ghost{background:#fff;color:var(--green);border:1.5px solid var(--line)}
+  .btn:disabled{opacity:.6}
+
+  /* risk */
+  .risk-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+  .risk-title{font-size:26px;font-weight:800;letter-spacing:-.02em;color:var(--green);margin:0 0 12px}
+  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:3px;margin-bottom:12px}
+  .seg div{text-align:center;padding:10px 4px 8px;font-size:11px;font-weight:800;letter-spacing:.08em;color:#fff;opacity:.35;line-height:1.1}
+  .seg div:nth-child(1){background:var(--low);border-radius:10px 0 0 10px}
+  .seg div:nth-child(2){background:var(--med);color:#4A3606}
+  .seg div:nth-child(3){background:var(--high);border-radius:0 10px 10px 0}
+  .seg div.on{opacity:1;transform:scaleY(1.12)}
+  .seg small{display:block;font-size:8px;margin-top:2px;opacity:.85}
+  .hint{display:flex;gap:12px;border-radius:12px;padding:12px;font-size:14px}
+  .hint b{display:block;margin-bottom:2px}
+  .hint .ico{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:17px}
+  .hint.low{background:var(--low-bg);border:1px solid #CBE7D6}.hint.low .ico{background:#D2EEDD}
+  .hint.medium{background:var(--med-bg);border:1px solid #F1DFA9}.hint.medium .ico{background:#F8E8B8}
+  .hint.high{background:var(--high-bg);border:1px solid #F2CBC2}.hint.high .ico{background:#F6D3CB}
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+  .tile{border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;gap:10px;align-items:flex-start}
+  .tile .ic{flex:none;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:16px}
+  .tile small{display:block;font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .tile b{display:block;font-size:17px;color:var(--green);line-height:1.25}
+  .tile span{font-size:11px;color:var(--muted)}
+  .recs{list-style:none;margin:0;padding:0}
+  .recs li{display:flex;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
+  .recs li:first-child{border-top:0;padding-top:2px}
+  .recs .n{color:#B9BDB9;font-size:12px;font-weight:700;min-width:18px;padding-top:2px}
+  .recs b{display:block;font-size:15px}
+  .recs span{font-size:13px;color:var(--muted)}
+  .recs li.warn b{color:#A63A26}
+  .shield{width:38px;height:38px;border-radius:10px;background:var(--orange);display:grid;place-items:center;flex:none}
+  .card-title{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .card-title h3{margin:0}
+  ul.reasons{margin:0;padding-left:18px}ul.reasons li{margin:4px 0}
+  .meta{font-size:12px;color:var(--muted);margin-top:8px}
+
+  /* reviews */
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+  .chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 11px;font-size:13px;color:var(--ink);cursor:pointer}
+  .chip.on{border-color:var(--green);background:#E8F0EB;color:var(--green);font-weight:600}
+  .chip.bad{background:var(--med-bg);border-color:#F1DFA9;color:var(--med-ink);cursor:default}
+  .chip.good{background:var(--low-bg);border-color:#CBE7D6;color:#2E7D4F;cursor:default}
+  .rev{border-top:1px solid var(--line);padding:10px 0 4px;font-size:14px}
+  .rev .who{color:var(--muted);font-size:12px}
+  .stars{color:#E0A526;letter-spacing:1px}
+  .starpick button{background:none;border:0;font-size:30px;color:#D9D3C5;cursor:pointer;padding:0 2px}
+  .starpick button.on{color:#E0A526}
+
+  /* gear */
+  .pack{display:flex;justify-content:space-between;align-items:center}
+  .pct{font-size:26px;font-weight:800;color:var(--orange)}
+  .bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;margin:10px 0 4px}
+  .bar i{display:block;height:100%;background:var(--orange);border-radius:99px;transition:width .25s}
+  .group{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:16px 0 8px}
+  .gitem{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer;background:#fff}
+  .gitem input{width:20px;height:20px;margin-top:1px;accent-color:var(--green);flex:none}
+  .gitem.done{background:var(--soft)}
+  .gitem.done .t{text-decoration:line-through;color:var(--muted)}
+  .gitem .t{font-weight:600;font-size:14px}
+  .gitem small{display:block;color:var(--muted);font-size:12px}
+  .tag{font-size:9px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#A63A26;background:var(--high-bg);padding:2px 6px;border-radius:5px;margin-left:6px;vertical-align:2px}
+
+  /* timer */
+  .timer{background:var(--green);color:#fff;border-radius:20px;padding:18px;margin-bottom:12px;position:relative;overflow:hidden}
+  .timer::after{content:"";position:absolute;right:-70px;top:-70px;width:200px;height:200px;border-radius:50%;border:30px solid rgba(255,255,255,.04)}
+  .timer .eyebrow{color:#F6A26B;display:flex;align-items:center;gap:6px}
+  .timer .eyebrow i{width:8px;height:8px;border-radius:50%;background:var(--orange);display:inline-block}
+  .clock{display:flex;justify-content:center;align-items:flex-start;gap:6px;margin:14px 0 4px}
+  .clock div{text-align:center}
+  .clock b{display:block;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:12px;
+    font-size:34px;font-weight:800;width:72px;padding:8px 0;font-variant-numeric:tabular-nums}
+  .clock small{font-size:9px;letter-spacing:.12em;color:#9FB8AA;text-transform:uppercase}
+  .clock .colon{color:var(--orange);font-size:26px;font-weight:800;padding-top:14px}
+  .until{text-align:center;font-size:13px;color:#CFE0D6;margin-bottom:6px}
+  .timer label{color:#BFD3C7}
+  .timer input{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.18);color:#fff}
+  .timer input::placeholder{color:#88A396}
+  .timer .note{text-align:center;font-size:12px;color:#9FB8AA;margin-top:10px}
+  .timer .desc{font-size:13px;color:#CFE0D6;margin:4px 0 0}
+  .share{word-break:break-all;background:rgba(255,255,255,.08);border-radius:10px;padding:10px;font-size:13px;margin-top:6px}
+  .notice{border-radius:12px;padding:12px 14px;font-size:14px;margin-top:12px}
+  .notice.err{background:var(--high-bg);color:#A63A26}
+  .notice.ok{background:var(--low-bg);color:#2E7D4F}
+  .timer .notice.ok{background:rgba(75,166,114,.2);color:#BFF0D2}
+  .timer .notice.err{background:rgba(210,90,66,.25);color:#FFD5CC}
+
+  /* footer */
+  .danger{margin:18px 16px 0;background:var(--danger);color:#fff;border-radius:18px;padding:16px;display:flex;align-items:center;gap:12px}
+  .danger .ph{width:42px;height:42px;border-radius:50%;background:var(--orange);display:grid;place-items:center;flex:none;font-size:19px}
+  .danger small{display:block;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#F6B79A;font-weight:700}
+  .danger b{font-size:17px}
+  .danger a{margin-left:auto;background:#fff;color:var(--danger);text-decoration:none;font-weight:800;font-size:13px;padding:10px 12px;border-radius:10px;white-space:nowrap}
+  footer{text-align:center;font-size:11px;color:var(--muted);padding:12px 16px 28px}
+  footer a{color:inherit}
+  .spinner{display:inline-block;width:16px;height:16px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
-<div class="box">
-  <h1>Workshop Finder</h1>
-  <input id="search" type="text" placeholder="Search workshops by name...">
-  <ul id="list"></ul>
-  <p id="empty" class="empty" hidden>No workshops found.</p>
+<div class="app">
+  <header>
+    <div class="logo"><img src="logo.svg" alt="">Safe Trail</div>
+    <div class="langs" role="group" aria-label="Language">
+      <button data-lang="ru">RU</button><button data-lang="ky">KG</button><button data-lang="en">EN</button>
+    </div>
+    <a class="sos" href="tel:112"><span>📞</span><span><small data-i18n="emergency"></small>112</span></a>
+  </header>
+  <div class="progress"><i id="prog"></i></div>
+
+  <main>
+    <!-- 1. Route -->
+    <section class="screen active" id="s-route">
+      <p class="eyebrow" data-i18n="eyebrow1"></p>
+      <h1><span data-i18n="h1a"></span> <em data-i18n="h1b"></em></h1>
+      <p class="lead" data-i18n="lead"></p>
+      <div id="mapwrap">
+        <div id="mapbar"><div id="mapstep"></div><button id="mapdone" data-i18n="mapDone"></button></div>
+        <div id="map"></div>
+        <button id="mapfull" data-i18n="fullMap"></button>
+      </div>
+      <div class="routes" id="ccard" style="margin-bottom:10px"></div>
+      <div class="cpanel" id="cpanel" style="display:none"></div>
+      <div class="routes" id="routes"></div>
+      <div class="card">
+        <div class="row">
+          <div><label for="date" data-i18n="date"></label><input type="date" id="date"></div>
+          <div><label for="start" data-i18n="start"></label><input type="time" id="start" value="09:00"></div>
+        </div>
+        <label for="exp" data-i18n="exp"></label>
+        <select id="exp">
+          <option value="beginner" data-i18n="beginner"></option>
+          <option value="intermediate" data-i18n="intermediate"></option>
+          <option value="experienced" data-i18n="experienced"></option>
+        </select>
+        <label class="toggle"><input type="checkbox" id="crampons"> <span data-i18n="crampons"></span></label>
+        <label class="toggle"><input type="checkbox" id="alone"> <span data-i18n="alone"></span></label>
+      </div>
+      <button class="btn primary" id="go-risk"></button>
+      <div id="route-err"></div>
+    </section>
+
+    <!-- 2. Risk -->
+    <section class="screen" id="s-risk">
+      <button class="back" data-go="s-route" data-i18n="changeRoute"></button>
+      <div id="risk"></div>
+      <div class="card" id="reviews"></div>
+      <button class="btn primary" data-go="s-gear"><span data-i18n="gearBtn"></span> →</button>
+      <button class="btn ghost" data-go="s-plan" data-i18n="planBtn"></button>
+    </section>
+
+    <!-- 3. Gear -->
+    <section class="screen" id="s-gear">
+      <button class="back" data-go="s-risk" data-i18n="toRisk"></button>
+      <p class="eyebrow" data-i18n="gearEyebrow"></p>
+      <h2 data-i18n="gearTitle"></h2>
+      <div class="card">
+        <div class="pack"><div><h3 style="margin:0" data-i18n="smartGear"></h3><div class="meta" id="gear-for" style="margin:0"></div></div>
+          <div class="pct" id="pct">0%</div></div>
+        <div class="bar"><i id="pbar" style="width:0"></i></div>
+        <div class="meta" id="packed" style="margin:0"></div>
+        <div id="gear"></div>
+      </div>
+      <div id="gear-note"></div>
+      <button class="btn primary" data-go="s-plan"><span data-i18n="nextPlan"></span> →</button>
+    </section>
+
+    <!-- 4. Plan + return timer -->
+    <section class="screen" id="s-plan">
+      <button class="back" data-go="s-risk" data-i18n="toRisk"></button>
+      <div class="timer">
+        <div class="eyebrow"><i></i><span data-i18n="timerTitle"></span></div>
+        <div class="clock" id="clock">
+          <div><b id="hh">00</b><small data-i18n="hours"></small></div><div class="colon">:</div>
+          <div><b id="mm">00</b><small data-i18n="minutes"></small></div><div class="colon">:</div>
+          <div><b id="ss">00</b><small data-i18n="seconds"></small></div>
+        </div>
+        <div class="until" id="until"></div>
+        <div id="plan-form">
+          <p class="desc" data-i18n="planDesc"></p>
+          <label for="pname" data-i18n="name"></label><input id="pname">
+          <label for="pback" data-i18n="backBy"></label><input type="time" id="pback">
+          <button class="btn primary" id="save-plan">🛡 <span data-i18n="activate"></span></button>
+          <div class="note" data-i18n="timerNote"></div>
+        </div>
+        <div id="plan-done"></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="danger">
+    <div class="ph">📞</div>
+    <div><small data-i18n="dangerSmall"></small><b data-i18n="danger"></b></div>
+    <a href="tel:112" data-i18n="call"></a>
+  </div>
+  <footer><span data-i18n="footer"></span><br>
+    Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a> (CC BY 4.0) ·
+    Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></footer>
 </div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-  const workshops = [
-    { name: "Figma", info: "Design simple app screens" },
-    { name: "React", info: "Build a fast frontend for an MVP" },
-    { name: "Git", info: "Work in a team with GitHub" },
-    { name: "Postman", info: "Test REST APIs" }
-  ];
-  const list = document.getElementById("list");
-  const empty = document.getElementById("empty");
-  function show(text) {
-    const q = text.trim().toLowerCase();
-    const found = workshops.filter(w => w.name.toLowerCase().includes(q));
-    list.innerHTML = found.map(w => `<li><b>${w.name}</b><span>${w.info}</span></li>`).join("");
-    empty.hidden = found.length > 0;
+const API = "";                       // same server as the page
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg && tg.initData) { tg.ready(); tg.expand(); }
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+const I18N = {
+ru:{fullMap:"⛶ На весь экран",mapDone:"Готово",mapHint:"Выберите маршрут на карте или нажмите «Свой маршрут»",retry:"Повторить",aPh:"Не знаете? Оставьте пустым — подберём сами",findingA:"Ищем ближайшее начало тропы…",autoNote:"Начало тропы подобрано автоматически: {type} в {d} км от цели. Проверьте на карте, можно изменить.",noTrailhead:"Не нашли дорогу рядом с целью. Укажите, где начинаете пешком, или нажмите на карте.",th_trailhead:"начало тропы",th_parking:"парковка",th_road:"конец дороги",autoA:"Начало тропы (авто)",carFrom:"🚗 Откуда едете (по желанию)",carPh:"Бишкек, Каракол…",walkFrom:"🥾 Где начинаете пешком (A)",goal:"🏁 Цель (B)",drive:"🚗 На машине: ~{km} км, ~{t}",leaveBy:"Выезжайте из {p} в {t}",leaveSub:"Дорога ~{d}, чтобы начать пешком в {s}. Самый поздний выезд: {l}",needGoal:"Теперь укажите цель (B)",hm:"{h} ч {m} мин",mOnly:"{m} мин",from:"Откуда",to:"Куда",fromPh:"Бишкек — Ала-Арча или место старта",toPh:"Водопад Ак-Сай, пик, озеро…",search:"Найти",notFound:"Не нашли «{q}». Попробуйте иначе или выберите на карте",farNote:"Похоже, часть пути вы проедете на машине ({d} км по прямой). Для точного расчёта укажите, откуда начинается пеший маршрут.",orMap:"или нажмите на карте",custom:"Свой маршрут",customSub:"Любое место в Кыргызстане: выберите старт и цель на карте",tapA:"Нажмите на карте точку СТАРТА (A)",tapB:"Теперь нажмите точку ЦЕЛИ (B)",reset:"Сбросить",myLoc:"📍 Я здесь (старт)",outside:"Точка вне Кыргызстана",approx:"Расчёт примерный: прямая линия × 1.3 и правило Нейсмита. Это не трек тропы.",needAB:"Выберите на карте старт и цель",calcRoute:"Считаем высоты…",elevErr:"Не удалось получить высоты, попробуйте ещё раз",locErr:"Не удалось определить местоположение",startElev:"Старт",goalElev:"Цель",newPlan:"+ Новый план",shareTg:"📤 Отправить в Telegram",copy:"Копировать",copied:"Скопировано ✓",connectMe:"📍 Подключить мой Telegram",connectHint:"Чтобы делиться геопозицией и отметиться кнопкой «Я вернулся» прямо в боте.",shareText:"Я иду в горы. Нажми «Start», чтобы бот предупредил тебя, если я не вернусь вовремя.",emergency:"SOS",eyebrow1:"Планируйте безопасно",h1a:"Горы Кыргызстана —",h1b:"без лишнего риска",
+ lead:"Риск маршрута на сегодня, что взять с собой и тревога близким, если вы не вернулись.",
+ date:"Дата",start:"Выход в",exp:"Опыт в горах",beginner:"Новичок",intermediate:"Хожу иногда",experienced:"Опытный",
+ crampons:"Есть шипы на обувь для льда",alone:"Иду один",check:"Проверить риск",calc:"Считаем риск…",
+ easy:"Лёгкий",moderate:"Средний",hard:"Сложный",dist:"Расстояние",gain:"Набор",dur:"Время",km:"км",m:"м",h:"ч",
+ changeRoute:"← Изменить маршрут",toRisk:"← К риску",riskEyebrow:"Текущий уровень риска",
+ low:"Низкий",medium:"Средний",high:"Высокий",active:"сейчас",
+ title_low:"Низкий риск",title_medium:"Средний риск",title_high:"Высокий риск",
+ hint_low:"Можно идти",hint_low2:"Соблюдайте обычные правила и следите за временем.",
+ hint_medium:"Будьте осторожны",hint_medium2:"Проверьте снаряжение и выходите пораньше.",
+ hint_high:"Лучше перенести поход",hint_high2:"Или выберите маршрут проще и идите с опытным спутником.",
+ temp:"Температура",wind:"Ветер",gusts:"порывы",aval:"Лавины (ML)",snow2:"Снег, 2 дня",mm:"мм",
+ aval_low:"низкая",aval_medium:"средняя",aval_high:"высокая",
+ recTitle:"Рекомендации на сегодня",recFor:"на сегодня",
+ rec_turn:"Разворачивайтесь до {t}",rec_turn_sub:"Темнеет около {d}, на спуск нужно время",
+ rec_start:"Выходите не позже {t}",rec_start_sub:"Чтобы вернуться засветло, примерно в {r}",
+ why:"Почему такой риск",
+ reviews:"Условия на тропе",recentCond:"За последние 7 дней сообщали:",noReviews:"Пока нет отзывов. Были здесь недавно? Расскажите, какие условия.",
+ addReview:"Оставить отзыв",rating:"Оценка маршрута",condLabel:"Что было на тропе",yourText:"Ваш отзыв (по желанию)",send:"Отправить",
+ thanks:"Спасибо! Ваш отзыв поможет другим.",anon:"Аноним",pickRating:"Поставьте оценку",
+ c_ice:"Лёд",c_deep_snow:"Глубокий снег",c_clear:"Тропа чистая",c_wildlife:"Дикие животные",c_closed:"Тропа закрыта",c_crowded:"Много людей",
+ gearBtn:"Что взять с собой",planBtn:"Оставить план близким",gearEyebrow:"Подготовка",gearTitle:"Всё готово к безопасному дню",
+ smartGear:"Умный чек-лист",packed:"{a} из {b} собрано",required:"обязательно",
+ g_clothing:"Одежда",g_safety:"Безопасность и навигация",g_food:"Вода и еда",
+ missing:"Не хватает обязательного: {n}. Без этого риск выше.",allOk:"Всё обязательное собрано 👍",loading:"Загружаем…",gearErr:"Не удалось загрузить список",
+ nextPlan:"Дальше: план выхода",timerTitle:"Таймер возвращения",hours:"часы",minutes:"минуты",seconds:"секунды",
+ untilReturn:"До запланированного возвращения в {t}",overdue:"Время возвращения прошло!",
+ planDesc:"Если вы не отметитесь вовремя, близкий получит уведомление с маршрутом и номером 112.",
+ name:"Ваше имя",backBy:"Вернусь до",activate:"Включить таймер безопасности",
+ timerNote:"Мы предупредим близкого, только если вы не отметитесь вовремя.",fill:"Заполните имя и время возвращения",
+ saved:"Таймер включён. Вернитесь до {t}.",sendLink:"Отправьте ссылку близкому",
+ linkHint:"Пусть откроет её и нажмёт «Start», тогда бот сможет его предупредить.",
+ imBack:"Я вернулся ✅",home:"Отлично, вы дома! Тревога отменена.",planErr:"Не удалось сохранить план",
+ routesErr:"Не удалось загрузить маршруты. Сервер запущен?",riskErr:"Не получилось посчитать риск",
+ dangerSmall:"Экстренная служба · Кыргызстан",danger:"В опасности? Звоните 112",call:"Позвонить",
+ footer:"Подсказка, а не гарантия безопасности. Всегда оценивайте условия на месте.",namePh:"Айгерим"},
+ky:{fullMap:"⛶ Толук экран",mapDone:"Даяр",mapHint:"Картадан маршрут тандаңыз же «Өз маршрутум» басыңыз",retry:"Кайталоо",aPh:"Билбейсизби? Бош калтырыңыз — өзүбүз тандайбыз",findingA:"Жакынкы жолдун башталышын издеп жатабыз…",autoNote:"Жолдун башталышы автоматтык түрдө тандалды: максаттан {d} км аралыкта {type}. Картадан текшериңиз, өзгөртсөңүз болот.",noTrailhead:"Максаттын жанынан жол табылган жок. Жөө кайдан баштаганыңызды көрсөтүңүз же картадан басыңыз.",th_trailhead:"жолдун башталышы",th_parking:"унаа токтотуучу жай",th_road:"жолдун аягы",autoA:"Жолдун башталышы (авто)",carFrom:"🚗 Кайдан барасыз (каалоо боюнча)",carPh:"Бишкек, Каракол…",walkFrom:"🥾 Жөө кайдан баштайсыз (A)",goal:"🏁 Максат (B)",drive:"🚗 Машина менен: ~{km} км, ~{t}",leaveBy:"{p} шаарынан {t} чыгыңыз",leaveSub:"Жол ~{d}, жөө {s} баштоо үчүн. Эң кеч чыгуу: {l}",needGoal:"Эми максатты көрсөтүңүз (B)",hm:"{h} саат {m} мүн",mOnly:"{m} мүн",from:"Кайдан",to:"Кайда",fromPh:"Бишкек — Ала-Арча же башталыш жери",toPh:"Ак-Сай шаркыратмасы, чоку, көл…",search:"Издөө",notFound:"«{q}» табылган жок. Башкача жазып көрүңүз же картадан тандаңыз",farNote:"Жолдун бир бөлүгүн машина менен өтөсүз окшойт (түз {d} км). Так эсеп үчүн жөө жүрүш башталган жерди көрсөтүңүз.",orMap:"же картадан басыңыз",custom:"Өз маршрутум",customSub:"Кыргызстандын каалаган жери: картадан башталышын жана максатын тандаңыз",tapA:"Картадан БАШТАЛЫШ чекитин басыңыз (A)",tapB:"Эми МАКСАТ чекитин басыңыз (B)",reset:"Тазалоо",myLoc:"📍 Мен бул жердемин (башталыш)",outside:"Чекит Кыргызстандан тышкары",approx:"Болжолдуу эсеп: түз сызык × 1.3 жана Нейсмит эрежеси. Бул жолдун треги эмес.",needAB:"Картадан башталышты жана максатты тандаңыз",calcRoute:"Бийиктиктер эсептелүүдө…",elevErr:"Бийиктиктерди алуу мүмкүн болгон жок, кайра аракет кылыңыз",locErr:"Жайгашкан жерди аныктоо мүмкүн болгон жок",startElev:"Башталыш",goalElev:"Максат",newPlan:"+ Жаңы план",shareTg:"📤 Telegram аркылуу жөнөтүү",copy:"Көчүрүү",copied:"Көчүрүлдү ✓",connectMe:"📍 Менин Telegram'ымды туташтыруу",connectHint:"Геопозицияны бөлүшүү жана боттон «Мен кайтып келдим» баскычын басуу үчүн.",shareText:"Мен тоого барам. Убагында кайтпасам, бот сага кабар бериши үчүн «Start» бас.",emergency:"SOS",eyebrow1:"Коопсуз пландаңыз",h1a:"Кыргызстандын тоолору —",h1b:"ашыкча тобокелсиз",
+ lead:"Бүгүнкү маршруттун тобокели, эмне алуу керек жана кайтпай калсаңыз жакындарыңызга эскертүү.",
+ date:"Күнү",start:"Чыгуу убактысы",exp:"Тоодогу тажрыйба",beginner:"Жаңы баштаган",intermediate:"Кээде барам",experienced:"Тажрыйбалуу",
+ crampons:"Бут кийимге муз үчүн шиптер бар",alone:"Жалгыз барам",check:"Тобокелди текшерүү",calc:"Эсептеп жатабыз…",
+ easy:"Жеңил",moderate:"Орточо",hard:"Оор",dist:"Аралык",gain:"Бийиктик",dur:"Убакыт",km:"км",m:"м",h:"саат",
+ changeRoute:"← Маршрутту өзгөртүү",toRisk:"← Тобокелге кайтуу",riskEyebrow:"Учурдагы тобокел деңгээли",
+ low:"Төмөн",medium:"Орточо",high:"Жогору",active:"азыр",
+ title_low:"Төмөн тобокел",title_medium:"Орточо тобокел",title_high:"Жогорку тобокел",
+ hint_low:"Барсаңыз болот",hint_low2:"Жалпы эрежелерди сактап, убакытты көзөмөлдөңүз.",
+ hint_medium:"Этият болуңуз",hint_medium2:"Жабдууларды текшерип, эртерээк чыгыңыз.",
+ hint_high:"Жүрүштү кийинкиге калтырыңыз",hint_high2:"Же жеңилирээк маршрут тандап, тажрыйбалуу шерик менен барыңыз.",
+ temp:"Температура",wind:"Шамал",gusts:"катуу шамал",aval:"Кар көчкү (ML)",snow2:"Кар, 2 күн",mm:"мм",
+ aval_low:"төмөн",aval_medium:"орточо",aval_high:"жогору",
+ recTitle:"Бүгүнкү сунуштар",recFor:"бүгүн",
+ rec_turn:"{t} чейин артка кайтыңыз",rec_turn_sub:"Караңгы {d} чамасында кирет, түшүүгө убакыт керек",
+ rec_start:"{t} кечиктирбей чыгыңыз",rec_start_sub:"Жарыкта, болжол менен {r} кайтуу үчүн",
+ why:"Эмне үчүн мындай тобокел",
+ reviews:"Жолдогу шарттар",recentCond:"Акыркы 7 күндө кабарлашкан:",noReviews:"Азырынча пикир жок. Жакында бул жерде болдуңузбу? Шарттар тууралуу айтып бериңиз.",
+ addReview:"Пикир калтыруу",rating:"Маршрутка баа",condLabel:"Жолдо эмне болду",yourText:"Пикириңиз (каалоо боюнча)",send:"Жөнөтүү",
+ thanks:"Рахмат! Пикириңиз башкаларга жардам берет.",anon:"Аты белгисиз",pickRating:"Баа коюңуз",
+ c_ice:"Муз",c_deep_snow:"Терең кар",c_clear:"Жол таза",c_wildlife:"Жапайы жаныбарлар",c_closed:"Жол жабык",c_crowded:"Эл көп",
+ gearBtn:"Эмнелерди алуу керек",planBtn:"Жакындарыма план калтыруу",gearEyebrow:"Даярдык",gearTitle:"Коопсуз күнгө баары даяр",
+ smartGear:"Акылдуу тизме",packed:"{b} ичинен {a} даяр",required:"милдеттүү",
+ g_clothing:"Кийим",g_safety:"Коопсуздук жана навигация",g_food:"Суу жана тамак",
+ missing:"Милдеттүү буюмдардан {n} жетишпейт. Аларсыз тобокел жогору.",allOk:"Бардык милдеттүү буюмдар даяр 👍",loading:"Жүктөлүүдө…",gearErr:"Тизме жүктөлгөн жок",
+ nextPlan:"Андан ары: чыгуу планы",timerTitle:"Кайтуу таймери",hours:"саат",minutes:"мүнөт",seconds:"секунд",
+ untilReturn:"Пландалган кайтуу {t} чейин",overdue:"Кайтуу убактысы өттү!",
+ planDesc:"Убагында белгилебесеңиз, жакыныңыз маршрутуңуз жана 112 номери менен билдирүү алат.",
+ name:"Атыңыз",backBy:"Качан кайтам",activate:"Коопсуздук таймерин иштетүү",
+ timerNote:"Убагында белгилебесеңиз гана жакыныңызга кабар беребиз.",fill:"Атыңызды жана кайтуу убактысын толтуруңуз",
+ saved:"Таймер иштеди. {t} чейин кайтыңыз.",sendLink:"Шилтемени жакыныңызга жөнөтүңүз",
+ linkHint:"Ал шилтемени ачып «Start» баскычын бассын, ошондо бот ага кабар бере алат.",
+ imBack:"Мен кайтып келдим ✅",home:"Абдан жакшы, үйдөсүз! Эскертүү жокко чыгарылды.",planErr:"Планды сактай алган жокпуз",
+ routesErr:"Маршруттар жүктөлгөн жок. Сервер иштеп жатабы?",riskErr:"Тобокелди эсептей алган жокпуз",
+ dangerSmall:"Тез жардам кызматы · Кыргызстан",danger:"Коркунучтабы? 112ге чалыңыз",call:"Чалуу",
+ footer:"Бул кеңеш гана, коопсуздукка кепилдик эмес. Шарттарды ар дайым жеринде баалаңыз.",namePh:"Айгерим"},
+en:{fullMap:"⛶ Full screen",mapDone:"Done",mapHint:"Pick a route on the map or tap «Custom route»",retry:"Retry",aPh:"Not sure? Leave empty, we'll pick it",findingA:"Looking for the nearest trailhead…",autoNote:"Trailhead picked automatically: {type} {d} km from the goal. Check it on the map; you can change it.",noTrailhead:"No road found near the goal. Enter where you start walking, or tap the map.",th_trailhead:"trailhead",th_parking:"parking",th_road:"end of road",autoA:"Trailhead (auto)",carFrom:"🚗 Driving from (optional)",carPh:"Bishkek, Karakol…",walkFrom:"🥾 Where you start walking (A)",goal:"🏁 Goal (B)",drive:"🚗 By car: ~{km} km, ~{t}",leaveBy:"Leave {p} at {t}",leaveSub:"~{d} drive to start walking at {s}. Latest departure: {l}",needGoal:"Now enter the goal (B)",hm:"{h} h {m} min",mOnly:"{m} min",from:"From",to:"To",fromPh:"Bishkek — Ala-Archa or the start point",toPh:"Ak-Sai waterfall, peak, lake…",search:"Find",notFound:"Couldn't find “{q}”. Try another spelling or tap the map",farNote:"Looks like part of the way is by car ({d} km straight). For an accurate estimate, enter where the walk starts.",orMap:"or tap the map",custom:"Custom route",customSub:"Anywhere in Kyrgyzstan: pick start and goal on the map",tapA:"Tap the START point on the map (A)",tapB:"Now tap the GOAL point (B)",reset:"Reset",myLoc:"📍 I'm here (start)",outside:"Point is outside Kyrgyzstan",approx:"Approximate: straight line × 1.3 and Naismith's rule. Not a trail track.",needAB:"Pick start and goal on the map",calcRoute:"Getting elevations…",elevErr:"Couldn't get elevations, try again",locErr:"Couldn't get your location",startElev:"Start",goalElev:"Goal",newPlan:"+ New plan",shareTg:"📤 Send via Telegram",copy:"Copy",copied:"Copied ✓",connectMe:"📍 Connect my Telegram",connectHint:"To share your live location and press “I'm back” right in the bot.",shareText:"I'm going hiking. Tap Start so the bot can alert you if I don't come back on time.",emergency:"SOS",eyebrow1:"Plan safely",h1a:"Hike Kyrgyzstan's peaks",h1b:"safely & prepared",
+ lead:"Today's route risk, what to pack, and an alert to your family if you don't come back.",
+ date:"Date",start:"Start at",exp:"Mountain experience",beginner:"Beginner",intermediate:"Sometimes hike",experienced:"Experienced",
+ crampons:"I have ice spikes for my boots",alone:"I'm going alone",check:"Check risk",calc:"Calculating…",
+ easy:"Easy",moderate:"Moderate",hard:"Hard",dist:"Distance",gain:"Elevation",dur:"Est. time",km:"km",m:"m",h:"h",
+ changeRoute:"← Change route",toRisk:"← Back to risk",riskEyebrow:"Current risk level",
+ low:"Low",medium:"Moderate",high:"High",active:"active",
+ title_low:"Low risk",title_medium:"Moderate risk",title_high:"High risk",
+ hint_low:"OK to go",hint_low2:"Follow the usual rules and keep an eye on the time.",
+ hint_medium:"Be careful",hint_medium2:"Check your gear and start early.",
+ hint_high:"Better postpone the hike",hint_high2:"Or choose an easier route and go with an experienced partner.",
+ temp:"Temperature",wind:"Wind",gusts:"gusts",aval:"Avalanche (ML)",snow2:"Snow, 2 days",mm:"mm",
+ aval_low:"low",aval_medium:"moderate",aval_high:"high",
+ recTitle:"Safety recommendations",recFor:"for today",
+ rec_turn:"Turn back by {t}",rec_turn_sub:"It gets dark around {d}; the descent takes time",
+ rec_start:"Start no later than {t}",rec_start_sub:"To be back in daylight, around {r}",
+ why:"Why this risk",
+ reviews:"Trail conditions",recentCond:"Reported in the last 7 days:",noReviews:"No reports yet. Been here recently? Share the conditions.",
+ addReview:"Add a report",rating:"Route rating",condLabel:"What was on the trail",yourText:"Your report (optional)",send:"Send",
+ thanks:"Thanks! Your report helps others.",anon:"Anonymous",pickRating:"Pick a rating",
+ c_ice:"Ice",c_deep_snow:"Deep snow",c_clear:"Trail clear",c_wildlife:"Wild animals",c_closed:"Trail closed",c_crowded:"Crowded",
+ gearBtn:"What to take",planBtn:"Leave a plan for family",gearEyebrow:"Preparation",gearTitle:"Everything ready for a safer day out",
+ smartGear:"Smart gear checklist",packed:"{a} of {b} items packed",required:"required",
+ g_clothing:"Clothing",g_safety:"Safety & navigation",g_food:"Hydration & food",
+ missing:"Missing required items: {n}. Risk is higher without them.",allOk:"All required items packed 👍",loading:"Loading…",gearErr:"Couldn't load the list",
+ nextPlan:"Next: trip plan",timerTitle:"Return timer",hours:"hours",minutes:"minutes",seconds:"seconds",
+ untilReturn:"Until your scheduled return at {t}",overdue:"Your return time has passed!",
+ planDesc:"If you don't check in on time, your contact gets an alert with your route and the number 112.",
+ name:"Your name",backBy:"Back by",activate:"Activate safety timer",
+ timerNote:"We'll alert your contact only if you don't check in on time.",fill:"Fill in your name and return time",
+ saved:"Timer on. Be back by {t}.",sendLink:"Send this link to your contact",
+ linkHint:"Ask them to open it and tap Start so the bot can alert them.",
+ imBack:"I'm back ✅",home:"Great, you're back! Alert cancelled.",planErr:"Couldn't save the plan",
+ routesErr:"Couldn't load routes. Is the server running?",riskErr:"Couldn't calculate the risk",
+ dangerSmall:"Emergency rescue · Kyrgyzstan",danger:"In danger? Call 112",call:"Call 112",
+ footer:"Safety information is advisory. Always assess conditions locally.",namePh:"Alex"}
+};
+let LANG = "ru";
+try { LANG = localStorage.getItem("lang") || (navigator.language || "ru").slice(0,2); } catch(e){}
+if (!I18N[LANG]) LANG = LANG === "kg" ? "ky" : "ru";
+const T = (k, v={}) => (I18N[LANG][k] ?? I18N.ru[k] ?? k).replace(/\{(\w+)\}/g, (_, x) => v[x] ?? "");
+const rname = r => r.custom ? T("custom") : (LANG !== "ru" && r["name_" + LANG]) || r.name;
+
+let routes = [], selected = null, lastRisk = null, map, markers = {}, plan = null, tick = null, planClosed = false;
+const SCREENS = ["s-route","s-risk","s-gear","s-plan"];
+
+function show(id){
+  document.querySelectorAll(".screen").forEach(s => s.classList.toggle("active", s.id === id));
+  $("#prog").style.width = (SCREENS.indexOf(id) + 1) * 25 + "%";
+  window.scrollTo(0,0);
+  if (id === "s-gear") loadGear();
+  if (id === "s-plan") updateClock();
+}
+document.querySelectorAll("[data-go]").forEach(b => b.onclick = () => show(b.dataset.go));
+
+function applyLang(){
+  document.documentElement.lang = LANG;
+  document.querySelectorAll("[data-i18n]").forEach(el => el.textContent = T(el.dataset.i18n));
+  document.querySelectorAll("[data-lang]").forEach(b => b.classList.toggle("on", b.dataset.lang === LANG));
+  $("#go-risk").textContent = T("check") + " →";
+  $("#pname").placeholder = T("namePh");
+  renderRoutes(); renderCustom();
+  if ($("#s-risk").classList.contains("active") && selected) checkRisk();
+  if ($("#s-gear").classList.contains("active")) loadGear();
+  updateClock();
+}
+document.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => {
+  LANG = b.dataset.lang; try { localStorage.setItem("lang", LANG); } catch(e){}
+  applyLang();
+});
+
+function customBody(){
+  const c = CUSTOM;
+  return {start: c.a, end: c.b, elev_start: c.ea, elev_end: c.eb, distance_km: c.distance_km, gain_m: c.gain_m,
+          up_h: c.up_h, down_h: c.down_h, difficulty: c.difficulty};
+}
+function body(){
+  return {route_id: selected.id, custom: selected.custom ? customBody() : null, date: $("#date").value, start_time: $("#start").value, experience: $("#exp").value,
+          has_crampons: $("#crampons").checked, alone: $("#alone").checked, lang: LANG};
+}
+// The phone fetches the forecast itself (each user has their own IP, so the free
+// Open-Meteo limit is never hit) and sends it to the server with the request.
+const FC = {};
+async function getForecast(){
+  const mp = selected && selected.model_point;
+  if (!mp) return null;
+  const key = `${mp.lat},${mp.lon}`;
+  if (FC[key] && Date.now() - FC[key].t < 3600e3) return FC[key].js;
+  const q = new URLSearchParams({latitude: mp.lat, longitude: mp.lon, elevation: mp.elevation,
+    daily: "temperature_2m_max,temperature_2m_min,temperature_2m_mean,precipitation_sum,snowfall_sum,wind_speed_10m_max,wind_gusts_10m_max",
+    hourly: "snow_depth", timezone: "Asia/Bishkek", past_days: 7, forecast_days: 7});
+  try {
+    const r = await fetch("https://api.open-meteo.com/v1/forecast?" + q);
+    if (!r.ok) return null;
+    const js = await r.json();
+    FC[key] = {t: Date.now(), js};
+    return js;
+  } catch(e){ return null; }                 // the server will try itself
+}
+async function bodyWithForecast(){
+  const b = body(); const fc = await getForecast();
+  if (fc) b.forecast = fc;
+  return b;
+}
+async function post(path, data){
+  const r = await fetch(API + path, {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(data)});
+  if (!r.ok) throw new Error((await r.json().catch(()=>({}))).detail || r.status);
+  return r.json();
+}
+
+// --- custom route (A -> B on the map) -----------------------------------------
+const CUSTOM = {id:"custom", custom:true, car:null, a:null, b:null, ea:null, eb:null, ready:false, busy:false, err:"", draft:{}};
+// Text the person typed but has not searched yet survives every redraw of the panel.
+const fieldText = (k, name) => CUSTOM.draft[k] ?? name ?? "";
+let mA = null, mB = null, mC = null, line = null, carLine = null;
+function driveInfo(){                               // mountain roads: x1.4 of straight line, ~45 km/h, +15 min parking
+  if (!CUSTOM.car || !CUSTOM.a) return null;
+  const km = Math.round(haversine(CUSTOM.car, CUSTOM.a) * 1.4);
+  const min = Math.round((km / 45 + 0.25) * 60 / 5) * 5;
+  return {km, min};
+}
+const fmtDur = min => min >= 60 ? T("hm", {h: Math.floor(min / 60), m: min % 60}) : T("mOnly", {m: min});
+const totalDur = h => { const min = Math.round(h * 4) * 15; return min % 60 ? fmtDur(min) : `${min / 60} ${T("h")}`; };
+const minusMin = (hhmm, min) => { const [h, m] = hhmm.split(":").map(Number); const t = ((h * 60 + m - min) % 1440 + 1440) % 1440;
+  return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
+// Simplified Kyrgyzstan border (lat, lon). A plain box let in Almaty, Andijan, Kashgar.
+const KG_BORDER = [[42.25,70.95],[42.55,71.15],[42.65,71.9],[42.78,73.4],[42.98,73.9],[43.02,74.5],[42.97,74.9],[42.9,75.3],[42.93,75.8],[42.98,76.5],[42.98,77.2],[42.95,78.0],[42.85,78.9],[42.65,79.6],[42.32,80.28],[42.0,80.22],[41.75,79.5],[41.35,78.5],[41.05,77.6],[40.9,76.8],[40.6,75.9],[40.6,75.6],[40.45,75.0],[40.25,74.6],[39.9,74.0],[39.55,73.8],[39.35,73.6],[39.25,73.0],[39.22,72.85],[39.35,72.4],[39.4,72.0],[39.45,71.2],[39.55,70.6],[39.6,70.0],[39.75,69.5],[39.9,69.25],[40.05,69.4],[40.0,70.0],[39.98,70.5],[40.15,70.9],[40.2,71.4],[40.25,71.8],[40.35,72.3],[40.6,72.45],[40.8,72.65],[41.0,72.5],[41.2,72.05],[41.35,71.6],[41.25,71.1],[41.35,70.7],[41.55,70.3],[41.9,70.35],[42.1,70.7]];
+const inKG = (lat, lon) => { let c = false;
+  for (let i = 0, j = KG_BORDER.length - 1; i < KG_BORDER.length; j = i++){
+    const [y1, x1] = KG_BORDER[i], [y2, x2] = KG_BORDER[j];
+    if ((y1 > lat) !== (y2 > lat) && lon < (x2 - x1) * (lat - y1) / (y2 - y1) + x1) c = !c;
+  } return c; };
+function haversine(a, b){
+  const R = 6371, toR = x => x * Math.PI / 180;
+  const dLat = toR(b[0]-a[0]), dLon = toR(b[1]-a[1]);
+  const h = Math.sin(dLat/2)**2 + Math.cos(toR(a[0]))*Math.cos(toR(b[0]))*Math.sin(dLon/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+const half = x => Math.max(0.5, Math.round(x * 2) / 2);
+function computeCustom(){
+  const c = CUSTOM;
+  const dist = haversine(c.a, c.b) * 1.3;                     // trails wind: +30%
+  const gain = Math.max(0, c.eb - c.ea), loss = Math.max(0, c.ea - c.eb);
+  c.distance_km = Math.round(dist * 10) / 10;
+  c.gain_m = Math.round(gain);
+  c.up_h = half(dist / 4 + gain / 600 + loss / 1200);         // Naismith: 4 km/h + 1 h per 600 m up
+  c.down_h = half(dist / 5 + gain / 1200);
+  c.difficulty = gain > 1000 || dist > 14 ? "hard" : gain > 500 || dist > 8 ? "moderate" : "easy";
+  c.model_point = {lat: c.b[0], lon: c.b[1], elevation: Math.max(c.eb, c.ea, 1500)};
+  c.ready = true;
+}
+async function fetchElevations(){
+  const c = CUSTOM;
+  // Walking start too far from the goal: that part is by car. Move it to "driving from" and pick a trailhead.
+  if (haversine(c.a, c.b) > 25){
+    if (!c.car && !c.auto){ c.car = c.a; c.nameCar = c.nameA; delete c.draft.car; }
+    delete c.draft.a;   // an auto trailhead is never a "driving from" place
+    c.a = null; c.nameA = ""; c.auto = null; autoTrailhead(); return;
   }
-  document.getElementById("search").addEventListener("input", e => show(e.target.value));
-  show("");
+  c.busy = true; c.err = ""; c.ready = false; renderCustom();
+  try {
+    const q = new URLSearchParams({latitude: `${c.a[0]},${c.b[0]}`, longitude: `${c.a[1]},${c.b[1]}`});
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 10000);
+    const r = await fetch("https://api.open-meteo.com/v1/elevation?" + q, {signal: ctl.signal});
+    clearTimeout(timer);
+    const js = await r.json();
+    if (!js.elevation || js.elevation.some(x => x == null)) throw new Error("no elevation");
+    [c.ea, c.eb] = js.elevation; computeCustom();
+  } catch(e){ c.err = T("elevErr"); c.ready = false; c.retry = true; }
+  c.busy = false; renderCustom(); renderRoutes();
+}
+function pinIcon(t){ return L.divIcon({className:"", html:`<div class="pin ${t}">${t.toUpperCase()}</div>`, iconSize:[28,28], iconAnchor:[14,14]}); }
+function drawCustom(){
+  if (!map) return;
+  [mA, mB, mC, line, carLine].forEach(x => x && map.removeLayer(x)); mA = mB = mC = line = carLine = null;
+  if (CUSTOM.car) mC = L.marker(CUSTOM.car, {icon: L.divIcon({className:"", html:`<div class="pin c">🚗</div>`, iconSize:[28,28], iconAnchor:[14,14]})}).addTo(map);
+  if (CUSTOM.car && CUSTOM.a) carLine = L.polyline([CUSTOM.car, CUSTOM.a], {color:"#5E6B66", weight:3, dashArray:"2 8"}).addTo(map);
+  if (CUSTOM.a) mA = L.marker(CUSTOM.a, {icon: pinIcon("a")}).addTo(map);
+  if (CUSTOM.b) mB = L.marker(CUSTOM.b, {icon: pinIcon("b")}).addTo(map);
+  if (CUSTOM.a && CUSTOM.b) line = L.polyline([CUSTOM.a, CUSTOM.b], {color:"#F26B1D", weight:4, dashArray:"8 8"}).addTo(map);
+}
+function setPoint(lat, lon){
+  if (!inKG(lat, lon)){ CUSTOM.err = T("outside"); renderCustom(); return; }
+  if (!CUSTOM.a || (CUSTOM.a && CUSTOM.b)){ CUSTOM.a = [lat, lon]; CUSTOM.b = null; CUSTOM.ready = false; CUSTOM.nameA = ""; CUSTOM.nameB = ""; CUSTOM.auto = null;
+    delete CUSTOM.draft.a; delete CUSTOM.draft.b; }
+  else { CUSTOM.b = [lat, lon]; CUSTOM.nameB = ""; delete CUSTOM.draft.b; }
+  CUSTOM.err = ""; drawCustom(); renderCustom();
+  if (CUSTOM.a && CUSTOM.b) fetchElevations();
+}
+// --- search places by name (free: Open-Meteo geocoding + OpenStreetMap Nominatim) ---
+// Mountains first: peaks, waterfalls, lakes, passes, huts come before villages and streets.
+const NATURE_GN = {PK:"⛰", PKS:"⛰", MT:"⛰", MTS:"⛰", RDGE:"⛰", PASS:"⛰", GLCR:"🧊", FLLS:"💧", LK:"💧", LKS:"💧",
+                   SPNG:"💧", STM:"💧", VAL:"🏞", GRGE:"🏞", CNYN:"🏞", HUT:"🛖", CMP:"⛺"};
+function natureIcon(cls, type){
+  if (type === "peak" || type === "volcano" || type === "ridge" || type === "saddle" || cls === "mountain_pass") return "⛰";
+  if (type === "glacier") return "🧊";
+  if (type === "waterfall" || type === "water" || type === "spring" || type === "lake") return "💧";
+  if (type === "alpine_hut" || type === "wilderness_hut") return "🛖";
+  if (type === "valley" || type === "gorge" || type === "viewpoint") return "🏞";
+  if (type === "camp_site") return "⛺";
+  return "";
+}
+async function geocode(q){
+  // Search inside the Kyrgyzstan border, not by country: border peaks (Lenin Peak, Khan Tengri)
+  // are often filed under a neighbour country in the databases.
+  const out = [], lang = LANG === "en" ? "en" : "ru";
+  const add = (name, sub, lat, lon, icon) => {
+    if (!inKG(lat, lon)) return;
+    const same = out.find(o => Math.abs(o.lat - lat) < 0.02 && Math.abs(o.lon - lon) < 0.02);
+    if (same){ if (icon && !same.icon) same.icon = icon; return; }
+    out.push({name, sub, lat, lon, icon});
+  };
+  const om = async extra => {
+    try {
+      const r = await fetch("https://geocoding-api.open-meteo.com/v1/search?" +
+        new URLSearchParams({name: q, count: 20, language: lang, format: "json", ...extra}));
+      const js = await r.json();
+      (js.results || []).forEach(x => add(x.name, [x.admin1, x.country].filter(Boolean).join(", "),
+                                          x.latitude, x.longitude, NATURE_GN[x.feature_code] || ""));
+    } catch(e){}
+  };
+  await om({countryCode: "KG"});
+  await om({});
+  try {
+    const r = await fetch("https://nominatim.openstreetmap.org/search?" +
+      new URLSearchParams({q, format: "json", limit: 15, "accept-language": lang, viewbox: "69.2,43.4,80.4,39.1", bounded: 1}));
+    const js = await r.json();
+    js.forEach(x => { const parts = x.display_name.split(", ");
+      add(parts[0], parts.slice(1, 3).join(", "), +x.lat, +x.lon, natureIcon(x.class, x.type)); });
+  } catch(e){}
+  return out.map((o, i) => ({...o, i})).sort((x, y) => (!!y.icon - !!x.icon) || x.i - y.i).slice(0, 8);
+}
+const SEP = /\s+(?:-|–|—|->|→)\s+/;
+const FIELD = {car: ["#c-car", "#s-car", "nameCar"], a: ["#c-from", "#s-from", "nameA"], b: ["#c-to", "#s-to", "nameB"]};
+async function searchField(which){
+  const inp = $(FIELD[which][0]), q = inp.value.trim();
+  if (!q) return;
+  if (SEP.test(q)){                                  // "Бишкек — Ала-Арча — Ак-Сай" typed in one field
+    const parts = q.split(SEP).slice(0, 3);
+    const found = [];
+    for (const part of parts){
+      const r = await geocode(part);
+      if (!r.length){ CUSTOM.err = T("notFound", {q: part}); renderCustom(); return; }
+      found.push(r[0]);
+    }
+    if (found.length === 3) { setNamed("car", found[0]); setNamed("a", found[1]); setNamed("b", found[2]); }
+    else if (haversine([found[0].lat, found[0].lon], [found[1].lat, found[1].lon]) > 25){
+      setNamed("car", found[0]); setNamed("a", found[1]); CUSTOM.b = null; CUSTOM.nameB = "";
+    } else { setNamed("a", found[0]); setNamed("b", found[1]); }
+    delete CUSTOM.draft[which]; afterPick(); return;
+  }
+  const list = await geocode(q), box = $(FIELD[which][1]);
+  if (!list.length){ CUSTOM.err = T("notFound", {q}); renderCustom(); return; }
+  box.innerHTML = `<div class="sugg">${list.map((o, i) => `<button data-i="${i}">${o.icon ? o.icon + " " : ""}${esc(o.name)}<small>${esc(o.sub)}</small></button>`).join("")}</div>`;
+  box.querySelectorAll("button").forEach(b => b.onclick = () => { box.innerHTML = ""; setNamed(which, list[+b.dataset.i]); afterPick(); });
+}
+function setNamed(which, o){ CUSTOM[which] = [o.lat, o.lon]; CUSTOM[FIELD[which][2]] = o.name; CUSTOM.err = ""; delete CUSTOM.draft[which];
+  if (which === "a") CUSTOM.auto = null;
+  if (which === "b" && CUSTOM.auto){ CUSTOM.a = null; CUSTOM.nameA = ""; CUSTOM.auto = null; delete CUSTOM.draft.a; }  // new goal: pick its own trailhead
+  CUSTOM.ready = false; }
+function afterPick(){
+  if (CUSTOM.b && !CUSTOM.a && !CUSTOM.finding){ autoTrailhead(); return; }
+  CUSTOM.ready = false; drawCustom();
+  const pts = [CUSTOM.car, CUSTOM.a, CUSTOM.b].filter(Boolean);
+  if (map && pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.3), {maxZoom: 12});
+  if (CUSTOM.a && CUSTOM.b) fetchElevations(); else renderCustom();
+  renderRoutes();
+}
+// --- automatic trailhead: nearest mapped trailhead / parking / end of a drivable road near the goal ---
+// Nearest place where you can leave the car: OSM trailhead/parking/road via Overpass (several mirrors,
+// growing radius, light query), then the OSRM "nearest road" service as a fallback.
+const OVERPASS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
+                  "https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
+async function fetchJSON(url, opts = {}, ms = 12000){
+  const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), ms);
+  try { const r = await fetch(url, {...opts, signal: ctl.signal}); if (!r.ok) throw new Error(r.status); return await r.json(); }
+  finally { clearTimeout(timer); }
+}
+async function overpass(q){
+  for (const url of OVERPASS){
+    try { return await fetchJSON(url, {method: "POST", body: "data=" + encodeURIComponent(q),
+      headers: {"Content-Type": "application/x-www-form-urlencoded"}}); } catch(e){}
+  }
+  return null;
+}
+async function findTrailhead(b){
+  for (const radius of [3000, 8000, 15000]){
+    const q = `[out:json][timeout:15];(
+      node(around:${radius},${b[0]},${b[1]})[highway=trailhead];
+      node(around:${radius},${b[0]},${b[1]})[amenity=parking];
+    )->.p;
+    way(around:${radius},${b[0]},${b[1]})[highway~"^(primary|secondary|tertiary|unclassified|residential|track|service)$"][access!~"^(no|private)$"][motor_vehicle!~"^(no|private)$"]->.w;
+    node(w.w)(around:${radius},${b[0]},${b[1]})->.rn;
+    .p out qt 300; .rn out skel qt 3000;`;
+    const js = await overpass(q);
+    if (!js) break;                                       // all mirrors down: go to the fallback
+    let best = null;
+    for (const el of js.elements || []){
+      const th = el.tags && el.tags.highway === "trailhead", pk = el.tags && el.tags.amenity === "parking";
+      const type = th ? "trailhead" : pk ? "parking" : "road", bonus = th ? 1.5 : pk ? 0.8 : 0;
+      const d = haversine(b, [el.lat, el.lon]), score = d - bonus;
+      if (!best || score < best.score) best = {lat: el.lat, lon: el.lon, type, d, score};
+    }
+    if (best) return best;
+  }
+  try {                                                   // fallback: nearest drivable road
+    const js = await fetchJSON(`https://router.project-osrm.org/nearest/v1/driving/${b[1]},${b[0]}?number=1`, {}, 10000);
+    const w = js.waypoints && js.waypoints[0];
+    if (w){ const [lon, lat] = w.location, d = haversine(b, [lat, lon]);
+      if (d <= 30 && inKG(lat, lon)) return {lat, lon, type: "road", d}; }
+  } catch(e){}
+  return null;
+}
+async function autoTrailhead(){
+  const c = CUSTOM;
+  c.finding = true; c.auto = null; c.err = ""; renderCustom();
+  const th = await findTrailhead(c.b);
+  c.finding = false;
+  if (!th){ c.err = T("noTrailhead"); renderCustom(); return; }
+  c.a = [th.lat, th.lon]; c.nameA = T("autoA"); delete c.draft.a; c.auto = {type: th.type, d: Math.round(th.d * 10) / 10};
+  afterPick();
+}
+
+function mapStepText(){
+  if (!selected) return esc(T("mapHint"));
+  if (!selected.custom) return esc("✓ " + rname(selected)) + `<span class="err" style="color:var(--muted,#667)">${esc(T("mapHint"))}</span>`;
+  const c = CUSTOM;
+  const step = c.finding ? T("findingA") : !c.a ? T("tapA") : !c.b ? T("tapB") : c.busy ? T("calcRoute")
+             : c.ready ? `✓ ${c.distance_km} ${T("km")}, +${c.gain_m} ${T("m")}, ~${totalDur(c.up_h + c.down_h)}` : "";
+  return esc(step) + (c.err ? `<span class="err">${esc(c.err)}</span>` : "");
+}
+function updateMapBar(){ if ($("#mapstep")) $("#mapstep").innerHTML = mapStepText(); }
+function setMapFull(on){
+  $("#mapwrap").classList.toggle("full", on); document.body.classList.toggle("mapopen", on);
+  if (map){
+    if (on && !map.zoomControl){ map.zoomControl = L.control.zoom({position:"bottomright"}).addTo(map); }
+    if (!on && map.zoomControl){ map.removeControl(map.zoomControl); map.zoomControl = null; }
+    setTimeout(() => map.invalidateSize(), 60);
+  }
+  updateMapBar();
+  if (!on) $("#mapwrap").scrollIntoView({block:"start"});
+}
+function renderCustom(){
+  updateMapBar();
+  const el = $("#cpanel");
+  if (!selected || !selected.custom){ el.style.display = "none"; return; }
+  const c = CUSTOM; el.style.display = "";
+  const step = c.finding ? T("findingA") : !c.a ? T("tapA") : !c.b ? T("tapB") : c.busy ? T("calcRoute") : "";
+  const far = c.ready && haversine(c.a, c.b) > 25;
+  const dr = driveInfo();
+  const act = document.activeElement, focusId = act && el.contains(act) && act.tagName === "INPUT" ? act.id : null;
+  const caret = focusId ? [act.selectionStart, act.selectionEnd] : null;
+  el.innerHTML = `
+    <div class="geo"><label for="c-car" style="margin-top:0">${T("carFrom")}</label>
+      <div class="row"><input id="c-car" placeholder="${T("carPh")}" value="${esc(fieldText("car", c.nameCar))}"><button class="btn dark go" id="c-fc">${T("search")}</button></div>
+      <div id="s-car"></div></div>
+    <div class="geo"><label for="c-from">${T("walkFrom")}</label>
+      <div class="row"><input id="c-from" placeholder="${T("aPh")}" value="${esc(fieldText("a", c.nameA))}"><button class="btn dark go" id="c-fa">${T("search")}</button></div>
+      <div id="s-from"></div></div>
+    <div class="geo"><label for="c-to">${T("goal")}</label>
+      <div class="row"><input id="c-to" placeholder="${T("toPh")}" value="${esc(fieldText("b", c.nameB))}"><button class="btn dark go" id="c-fb">${T("search")}</button></div>
+      <div id="s-to"></div></div>
+    <div class="meta" style="margin:6px 0 10px">${T("orMap")} ↑</div>
+    ${step ? `<div class="step">${step}</div>` : ""}
+    ${far ? `<div class="notice" style="background:var(--med-bg);color:var(--med-ink);margin:0 0 10px">${T("farNote", {d: Math.round(haversine(c.a, c.b))})}</div>` : ""}
+    ${dr ? `<div class="meta" style="margin:0 0 8px;color:var(--ink)">${T("drive", {km: dr.km, t: fmtDur(dr.min)})}</div>` : ""}
+    ${c.auto && c.a ? `<div class="notice" style="background:#E8F0EB;color:var(--green);margin:0 0 10px">🤖 ${T("autoNote", {type: T("th_" + c.auto.type), d: c.auto.d})}</div>` : ""}
+    ${c.ready ? `<div class="stats" style="border:0;padding:0">
+        <div><small>${T("dist")}</small><b>${c.distance_km} ${T("km")}</b></div>
+        <div><small>${T("gain")}</small><b>+${c.gain_m} ${T("m")}</b></div>
+        <div><small>${T("dur")}</small><b>~${totalDur(c.up_h + c.down_h)}</b></div></div>
+      <div class="meta">${T("startElev")}: ${Math.round(c.ea)} ${T("m")} · ${T("goalElev")}: ${Math.round(c.eb)} ${T("m")} ·
+        <span class="badge ${c.difficulty}">${T(c.difficulty)}</span></div>
+      <div class="meta">ⓘ ${T("approx")}</div>` : ""}
+    ${c.err ? `<div class="notice err" style="margin-top:8px">${esc(c.err)}
+      ${c.retry && c.a && c.b ? `<button class="btn ghost" id="c-retry" style="margin-top:8px;padding:8px">${T("retry")}</button>` : ""}</div>` : ""}
+    <div class="tools"><button class="btn ghost" id="c-loc">${T("myLoc")}</button><button class="btn ghost" id="c-reset">${T("reset")}</button></div>`;
+  if ($("#c-retry")) $("#c-retry").onclick = () => { CUSTOM.retry = false; fetchElevations(); };
+  $("#c-fa").onclick = () => searchField("a"); $("#c-fb").onclick = () => searchField("b"); $("#c-fc").onclick = () => searchField("car");
+  $("#c-car").onkeydown = e => { if (e.key === "Enter") searchField("car"); };
+  $("#c-from").onkeydown = e => { if (e.key === "Enter") searchField("a"); };
+  $("#c-to").onkeydown = e => { if (e.key === "Enter") searchField("b"); };
+  [["#c-car", "car"], ["#c-from", "a"], ["#c-to", "b"]].forEach(([id, k]) => $(id).oninput = e => { CUSTOM.draft[k] = e.target.value; });
+  if (focusId && $("#" + focusId)){ const f = $("#" + focusId); f.focus(); try { f.setSelectionRange(caret[0], caret[1]); } catch(e){} }
+  $("#c-reset").onclick = () => { Object.assign(CUSTOM, {car:null, a:null, b:null, nameCar:"", nameA:"", nameB:"", ready:false, err:"", auto:null, draft:{}}); drawCustom(); renderCustom(); renderRoutes(); };
+  $("#c-loc").onclick = () => {
+    if (!navigator.geolocation){ CUSTOM.err = T("locErr"); renderCustom(); return; }
+    navigator.geolocation.getCurrentPosition(
+      pos => { Object.assign(CUSTOM, {a:null, b:null}); setPoint(pos.coords.latitude, pos.coords.longitude);
+               if (map) map.setView([pos.coords.latitude, pos.coords.longitude], 12); },
+      () => { CUSTOM.err = T("locErr"); renderCustom(); }, {enableHighAccuracy:true, timeout:10000});
+  };
+}
+
+// --- 1. routes -----------------------------------------------------------------
+function renderRoutes(){
+  if (!routes.length) return;
+  $("#routes").innerHTML = routes.map(r => `
+    <button class="route ${selected && selected.id === r.id ? "sel" : ""}" data-id="${esc(r.id)}">
+      <div class="top"><span class="name">${esc(rname(r))}</span><span class="badge ${esc(r.difficulty)}">${T(r.difficulty)}</span></div>
+      <div class="stats">
+        <div><small>${T("dist")}</small><b>${r.distance_km} ${T("km")}</b></div>
+        <div><small>${T("gain")}</small><b>+${r.gain_m} ${T("m")}</b></div>
+        <div><small>${T("dur")}</small><b>~${totalDur(r.up_h + r.down_h)}</b></div>
+      </div>
+      ${r._avg ? `<div class="rating" style="margin-top:8px"><b>★</b> ${r._avg} · ${r._count}</div>` : ""}
+    </button>`).join("");
+  $("#ccard").innerHTML = `
+    <button class="route custom ${selected && selected.custom ? "sel" : ""}" data-id="custom">
+      <div class="top"><span class="name">📍 ${T("custom")}</span>
+        ${CUSTOM.ready ? `<span class="badge ${CUSTOM.difficulty}">${T(CUSTOM.difficulty)}</span>` : ""}</div>
+      <div class="meta" style="margin:0">${T("customSub")}</div>
+    </button>`;
+  document.querySelectorAll(".route").forEach(b => b.onclick = () => selectRoute(b.dataset.id));
+  if (CUSTOM.ready) $("#route-err").innerHTML = "";
+  Object.entries(markers).forEach(([id, mk]) => mk.setTooltipContent(rname(routes.find(r => r.id === id))));
+}
+function selectRoute(id){
+  selected = id === "custom" ? CUSTOM : routes.find(r => r.id === id);
+  document.querySelectorAll(".route").forEach(b => b.classList.toggle("sel", b.dataset.id === id));
+  if (map && selected && !selected.custom) map.setView(selected.start, 11);
+  if (map && selected && selected.custom && !CUSTOM.a) map.setView([41.6, 74.8], 6);   // whole Kyrgyzstan
+  renderCustom();
+  if (selected && selected.custom) $("#map").scrollIntoView({behavior:"smooth", block:"start"});
+}
+async function init(){
+  const today = new Date(), max = new Date(); max.setDate(today.getDate() + 5);
+  const iso = d => d.toISOString().slice(0,10);
+  $("#date").value = iso(today); $("#date").min = iso(today); $("#date").max = iso(max);
+  if (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) $("#pname").value = tg.initDataUnsafe.user.first_name || "";
+  applyLang();
+  try { routes = await (await fetch(API + "/routes")).json(); }
+  catch(e){ $("#route-err").innerHTML = `<div class="notice err">${T("routesErr")}</div>`; return; }
+  selected = routes[0]; renderRoutes();
+  routes.forEach(async r => {
+    try { const d = await (await fetch(`${API}/reviews/${r.id}`)).json(); r._avg = d.avg_rating; r._count = d.count; renderRoutes(); } catch(e){}
+  });
+  $("#mapfull").onclick = () => setMapFull(true);
+  $("#mapdone").onclick = () => setMapFull(false);
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && $("#mapwrap").classList.contains("full")) setMapFull(false); });
+  if (window.L){
+    map = L.map("map", {zoomControl:false, attributionControl:false}).setView(selected.start, 10);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {maxZoom:17}).addTo(map);
+    routes.forEach(r => { markers[r.id] = L.marker(r.start).addTo(map).bindTooltip(rname(r)).on("click", () => selectRoute(r.id)); });
+    map.on("click", e => { if (selected && selected.custom) setPoint(e.latlng.lat, e.latlng.lng); });
+  } else { $("#mapwrap").style.display = "none"; }
+}
+
+async function checkRisk(){
+  const b = $("#go-risk"); b.disabled = true; b.innerHTML = `<span class="spinner"></span> ${T("calc")}`;
+  $("#route-err").innerHTML = "";
+  try { lastRisk = await post("/risk", await bodyWithForecast()); renderRisk(lastRisk); show("s-risk"); loadReviews(); }
+  catch(e){ $("#route-err").innerHTML = `<div class="notice err">${T("riskErr")}: ${esc(e.message)}</div>`; }
+  finally { b.disabled = false; b.textContent = T("check") + " →"; }
+}
+$("#go-risk").onclick = () => {
+  if (!selected) return;
+  if (selected.custom && !CUSTOM.ready){
+    $("#route-err").innerHTML = `<div class="notice err">${T("needAB")}</div>`; $("#map").scrollIntoView({behavior:"smooth"}); return;
+  }
+  checkRisk();
+};
+
+// --- 2. risk -------------------------------------------------------------------
+function renderRisk(r){
+  const lv = r.level || "medium", w = r.weather || {};
+  const ico = {low:"✓", medium:"⚠️", high:"⛔"}[lv];
+  const tiles = [];
+  if (w.tmin !== undefined) tiles.push(["🌡️", "#FDEBDD", T("temp"), `${Math.round(w.tmin)}…${Math.round(w.tmax)}°C`, ""]);
+  if (w.gust_max !== undefined) tiles.push(["💨", "#E4EEF5", T("wind"), `${Math.round(w.gust_max)} ${LANG==="en"?"km/h":"км/ч"}`, T("gusts")]);
+  if (r.avalanche_level) tiles.push(["🏔️", "#E6F4EC", T("aval"), T("aval_" + r.avalanche_level), `${Math.round(r.avalanche_score*100)} / 100`]);
+  if (w.snow_next48 !== undefined) tiles.push(["❄️", "#EEF0F6", T("snow2"), `${w.snow_next48} ${T("mm")}`, ""]);
+  const recs = [
+    ...(r.warnings || []).map(x => ({warn:true, b:x})),
+    {b: T("rec_turn", {t: r.turn_back_time}), s: T("rec_turn_sub", {d: r.dark_at})},
+    ...(r.too_long ? [] : [{b: T("rec_start", {t: r.latest_start}), s: T("rec_start_sub", {r: r.expected_return})}]),
+  ];
+  const dr = selected && selected.custom ? driveInfo() : null;
+  if (dr && !r.too_long) recs.unshift({b: T("leaveBy", {p: CUSTOM.nameCar || "🚗", t: minusMin($("#start").value, dr.min)}),
+    s: T("leaveSub", {d: fmtDur(dr.min), s: $("#start").value, l: minusMin(r.latest_start, dr.min)})});
+  $("#risk").innerHTML = `
+    <div class="card">
+      <p class="eyebrow" style="color:var(--muted)">${T("riskEyebrow")}</p>
+      <div class="risk-title">${T("title_" + lv)}</div>
+      <div class="seg">${["low","medium","high"].map(k => `<div class="${k === lv ? "on" : ""}">${T(k).toUpperCase()}${k === lv ? `<small>${T("active").toUpperCase()}</small>` : ""}</div>`).join("")}</div>
+      <div class="hint ${lv}"><div class="ico">${ico}</div><div><b>${T("hint_" + lv)}</b>${T("hint_" + lv + "2")}</div></div>
+      ${tiles.length ? `<div class="tiles">${tiles.map(([i,bg,l,v,s]) => `
+        <div class="tile"><div class="ic" style="background:${bg}">${i}</div><div><small>${l}</small><b>${esc(v)}</b>${s ? `<span>${esc(s)}</span>` : ""}</div></div>`).join("")}</div>` : ""}
+    </div>
+    <div class="card">
+      <div class="card-title"><div class="shield"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></div>
+        <h3>${T("recTitle")}</h3></div>
+      <ul class="recs">${recs.map((x,i) => `<li class="${x.warn ? "warn" : ""}"><span class="n">${String(i+1).padStart(2,"0")}</span>
+        <div><b>${esc(x.b)}</b>${x.s ? `<span>${esc(x.s)}</span>` : ""}</div></li>`).join("")}</ul>
+    </div>
+    <div class="card"><h3>${T("why")}</h3>
+      <ul class="reasons">${(r.reasons || []).map(x => `<li>${esc(x)}</li>`).join("")}</ul>
+      <div class="meta">${esc(r.route)} · ${esc($("#date").value)}</div>
+    </div>`;
+  $("#pback").value = r.expected_return;
+}
+
+// --- reviews -------------------------------------------------------------------
+const CONDS = ["ice","deep_snow","wildlife","closed","crowded","clear"];
+const stars = n => "★".repeat(n) + "☆".repeat(5 - n);
+async function loadReviews(){
+  if (!selected) return;
+  if (selected.custom){ $("#reviews").style.display = "none"; return; }
+  let d;
+  try { d = await (await fetch(`${API}/reviews/${selected.id}`)).json(); }
+  catch(e){ $("#reviews").style.display = "none"; return; }
+  $("#reviews").style.display = "";
+  const recent = Object.entries(d.recent_conditions || {});
+  const chip = c => `<span class="chip ${c === "clear" ? "good" : "bad"}">${T("c_" + c)}</span>`;
+  $("#reviews").innerHTML = `
+    <h3>${T("reviews")}${d.avg_rating ? ` · <span class="stars">★</span> ${d.avg_rating} (${d.count})` : ""}</h3>
+    ${recent.length ? `<div style="font-size:13px;color:var(--muted)">${T("recentCond")}</div>
+      <div class="chips">${recent.map(([c,n]) => `<span class="chip ${c === "clear" ? "good" : "bad"}">${T("c_" + c)} × ${n}</span>`).join("")}</div>` : ""}
+    ${d.reviews.length ? d.reviews.slice(0,3).map(r => `
+      <div class="rev"><span class="stars">${stars(r.rating)}</span>
+        ${r.conditions.length ? `<div class="chips">${r.conditions.map(chip).join("")}</div>` : ""}
+        ${r.text ? `<div>${esc(r.text)}</div>` : ""}
+        <div class="who">${esc(r.author || T("anon"))} · ${esc(r.created.replace("T"," "))}</div></div>`).join("")
+      : `<p style="font-size:14px;color:var(--muted);margin:4px 0">${T("noReviews")}</p>`}
+    <div id="rev-form"><button class="btn ghost" id="rev-open">✍️ ${T("addReview")}</button></div>`;
+  $("#rev-open").onclick = reviewForm;
+}
+function reviewForm(){
+  let rating = 0; const picked = new Set();
+  $("#rev-form").innerHTML = `
+    <label>${T("rating")}</label>
+    <div class="starpick">${[1,2,3,4,5].map(i => `<button data-s="${i}" aria-label="${i}">★</button>`).join("")}</div>
+    <label>${T("condLabel")}</label>
+    <div class="chips">${CONDS.map(c => `<button class="chip" data-c="${c}">${T("c_" + c)}</button>`).join("")}</div>
+    <label for="rev-text">${T("yourText")}</label><textarea id="rev-text" maxlength="500"></textarea>
+    <button class="btn dark" id="rev-send">${T("send")}</button><div id="rev-msg"></div>`;
+  document.querySelectorAll(".starpick button").forEach(b => b.onclick = () => {
+    rating = +b.dataset.s;
+    document.querySelectorAll(".starpick button").forEach(x => x.classList.toggle("on", +x.dataset.s <= rating));
+  });
+  document.querySelectorAll("#rev-form .chip").forEach(b => b.onclick = () => {
+    picked.has(b.dataset.c) ? picked.delete(b.dataset.c) : picked.add(b.dataset.c);
+    b.classList.toggle("on");
+  });
+  $("#rev-send").onclick = async () => {
+    if (!rating){ $("#rev-msg").innerHTML = `<div class="notice err">${T("pickRating")}</div>`; return; }
+    await post("/reviews", {route_id: selected.id, rating, conditions: [...picked],
+                            text: $("#rev-text").value, author: $("#pname").value.trim()});
+    await loadReviews();
+    $("#rev-form").innerHTML = `<div class="notice ok">${T("thanks")}</div>`;
+  };
+}
+
+// --- 3. gear -------------------------------------------------------------------
+const checked = new Set();
+async function loadGear(){
+  $("#gear").innerHTML = `<p class="meta">${T("loading")}</p>`;
+  $("#gear-for").textContent = selected ? `${rname(selected)} · ${T(selected.difficulty)}` : "";
+  try {
+    const g = await post("/checklist", await bodyWithForecast());
+    const groups = ["clothing","safety","food"];
+    $("#gear").innerHTML = groups.map(gr => {
+      const items = g.items.filter(it => it.group === gr);
+      if (!items.length) return "";
+      return `<div class="group">${T("g_" + gr)}</div>` + items.map(it => `
+        <label class="gitem ${checked.has(it.key) ? "done" : ""}" style="margin:0 0 8px;color:inherit">
+          <input type="checkbox" data-key="${esc(it.key)}" data-req="${it.required}" ${checked.has(it.key) ? "checked" : ""}>
+          <div><span class="t">${esc(it.item)}</span>${it.required ? `<span class="tag">${T("required")}</span>` : ""}
+          <small>${esc(it.why)}</small></div></label>`).join("");
+    }).join("");
+    document.querySelectorAll("#gear input").forEach(c => c.onchange = () => {
+      c.checked ? checked.add(c.dataset.key) : checked.delete(c.dataset.key);
+      c.closest(".gitem").classList.toggle("done", c.checked);
+      gearNote();
+    });
+    gearNote();
+  } catch(e){ $("#gear").innerHTML = `<p class="meta">${T("gearErr")}</p>`; }
+}
+function gearNote(){
+  const all = [...document.querySelectorAll("#gear input")];
+  const done = all.filter(c => c.checked).length;
+  const pct = all.length ? Math.round(done / all.length * 100) : 0;
+  $("#pct").textContent = pct + "%"; $("#pbar").style.width = pct + "%";
+  $("#packed").textContent = T("packed", {a: done, b: all.length});
+  const miss = all.filter(c => c.dataset.req === "true" && !c.checked).length;
+  $("#gear-note").innerHTML = miss ? `<div class="notice err">${T("missing", {n: miss})}</div>` : `<div class="notice ok">${T("allOk")}</div>`;
+}
+
+// --- 4. plan + return timer -------------------------------------------------------
+function returnAt(){
+  const t = plan ? plan.back : $("#pback").value;
+  if (!t) return null;
+  return new Date(`${$("#date").value}T${t}:00`);
+}
+function updateClock(){
+  $("#clock").style.display = planClosed ? "none" : "";
+  if (planClosed){ $("#until").innerHTML = ""; return; }
+  const at = returnAt(), pad = n => String(n).padStart(2, "0");
+  let ms = at ? at - new Date() : 0;
+  const over = at && ms < 0;
+  ms = Math.max(ms, 0);
+  $("#hh").textContent = pad(Math.floor(ms / 3.6e6)); $("#mm").textContent = pad(Math.floor(ms / 6e4) % 60);
+  $("#ss").textContent = pad(Math.floor(ms / 1e3) % 60);
+  $("#until").innerHTML = at ? (over && plan ? `<b style="color:#FFB39A">${T("overdue")}</b>` : T("untilReturn", {t: `<b>${esc(plan ? plan.back : $("#pback").value)}</b>`})) : "";
+}
+$("#pback").oninput = updateClock;
+$("#save-plan").onclick = async () => {
+  const name = $("#pname").value.trim(), back = $("#pback").value;
+  if (!name || !back){ $("#plan-done").innerHTML = `<div class="notice err">${T("fill")}</div>`; return; }
+  try {
+    const tgUser = tg && tg.initDataUnsafe && tg.initDataUnsafe.user;
+    const p = await post("/plan", {route_id: selected.id, custom: selected.custom ? customBody() : null,
+                                   hiker_name: name, return_by: `${$("#date").value}T${back}:00`,
+                                   lang: LANG, hiker_chat_id: tgUser ? tgUser.id : null});
+    plan = {id: p.plan_id, back};
+    $("#plan-form").style.display = "none";
+    $("#plan-done").innerHTML = `
+      <div class="notice ok">${T("saved", {t: esc(back)})}</div>
+      ${p.contact_link ? `<div style="margin-top:14px"><b style="font-size:14px">${T("sendLink")}</b>
+        <div class="share" id="clink">${esc(p.contact_link)}</div>
+        <div class="row" style="margin-top:8px">
+          <a class="btn dark" style="margin:0;text-decoration:none;font-size:14px;background:#2AABEE" target="_blank" rel="noopener"
+             href="https://t.me/share/url?url=${encodeURIComponent(p.contact_link)}&text=${encodeURIComponent(T("shareText"))}">${T("shareTg")}</a>
+          <button class="btn ghost" style="margin:0;font-size:14px;flex:.6" id="copy">${T("copy")}</button>
+        </div>
+        <div class="note" style="text-align:left">${T("linkHint")}</div></div>` : ""}
+      ${p.hiker_link && !(tg && tg.initDataUnsafe && tg.initDataUnsafe.user) ? `<a class="btn ghost" style="text-decoration:none;margin-top:14px" target="_blank" rel="noopener"
+          href="${esc(p.hiker_link)}">${T("connectMe")}</a><div class="note" style="text-align:left">${T("connectHint")}</div>` : ""}
+      <button class="btn primary" id="checkin">${T("imBack")}</button>`;
+    if ($("#copy")) $("#copy").onclick = async () => {
+      try { await navigator.clipboard.writeText(p.contact_link); $("#copy").textContent = T("copied"); } catch(e){}
+    };
+    $("#checkin").onclick = async () => {
+      await post(`/checkin/${plan.id}`, {});
+      plan = null; clearInterval(tick); planClosed = true; updateClock();
+      $("#plan-done").innerHTML = `<div class="notice ok">${T("home")}</div>
+        <button class="btn ghost" id="new-plan">${T("newPlan")}</button>`;
+      $("#new-plan").onclick = () => {
+        planClosed = false; $("#plan-done").innerHTML = ""; $("#plan-form").style.display = ""; updateClock();
+      };
+    };
+    clearInterval(tick); tick = setInterval(updateClock, 1000); updateClock();
+  } catch(e){ $("#plan-done").innerHTML = `<div class="notice err">${T("planErr")}: ${esc(e.message)}</div>`; }
+};
+
+init();
 </script>
 </body>
 </html>
