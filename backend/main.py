@@ -98,9 +98,18 @@ TEXT = {
 
 # item key -> {lang: (item, why)}
 GEAR = {
-    "water":     {"ru": ("Вода (минимум 1,5 л)", "обезвоживание в горах наступает быстро"),
-                  "ky": ("Суу (кеминде 1,5 л)", "тоодо суусуздук тез болот"),
-                  "en": ("Water (at least 1.5 L)", "dehydration comes fast in the mountains")},
+    "water":     {"ru": ("Вода или термос с чаем, 1–1,5 л", "обезвоживание в горах наступает быстро"),
+                  "ky": ("Суу же чай куюлган термос, 1–1,5 л", "тоодо суусуздук тез болот"),
+                  "en": ("Water or a thermos of tea, 1–1.5 L", "dehydration comes fast in the mountains")},
+    "boots":     {"ru": ("Треккинговая обувь с хорошим протектором", "камни и осыпи на тропе"),
+                  "ky": ("Таманы жакшы треккинг бут кийими", "жолдо таштар жана шагыл"),
+                  "en": ("Hiking boots with a good tread", "rocks and scree on the trail")},
+    "boots_snow": {"ru": ("Треккинговая обувь с хорошим протектором", "на тропе снег, нужна непромокаемая обувь"),
+                  "ky": ("Таманы жакшы треккинг бут кийими", "жолдо кар бар, суу өткөрбөгөн бут кийим керек"),
+                  "en": ("Hiking boots with a good tread", "snow on the trail: waterproof boots needed")},
+    "sun":       {"ru": ("Солнцезащитный крем SPF и очки", "на высоте и на снегу солнце сильнее"),
+                  "ky": ("Күндөн коргоочу SPF крем жана көз айнек", "бийиктикте жана карда күн күчтүүрөөк"),
+                  "en": ("Sunscreen (SPF) and sunglasses", "the sun is stronger at altitude and on snow")},
     "firstaid":  {"ru": ("Аптечка", "мелкие травмы на тропе — частое дело"),
                   "ky": ("Дары-дармек кутучасы", "жолдо майда жаракаттар көп болот"),
                   "en": ("First aid kit", "small injuries on the trail are common")},
@@ -113,18 +122,24 @@ GEAR = {
     "sos":       {"ru": ("Номер МЧС 112 в телефоне", "звонок бесплатный"),
                   "ky": ("ӨКМ номери 112 телефондо", "чалуу акысыз"),
                   "en": ("Emergency number 112 saved", "the call is free")},
-    "food":      {"ru": ("Еда / перекус", "маршрут займёт около {h:.0f} ч"),
-                  "ky": ("Тамак / жеңил тамак", "маршрут болжол менен {h:.0f} саат алат"),
-                  "en": ("Food / snacks", "the route takes about {h:.0f} h")},
+    "food":      {"ru": ("Сытный перекус", "маршрут займёт около {h:.0f} ч"),
+                  "ky": ("Тойгузуучу жеңил тамак", "маршрут болжол менен {h:.0f} саат алат"),
+                  "en": ("Filling snacks", "the route takes about {h:.0f} h")},
     "crampons":  {"ru": ("Шипы на обувь (ледоступы)", "снег и лёд на тропе"),
                   "ky": ("Бут кийимге муз шиптери", "жолдо кар жана муз"),
                   "en": ("Ice spikes for boots (microspikes)", "snow and ice on the trail")},
     "gaiters":   {"ru": ("Гамаши", "чтобы снег не попадал в ботинки"),
                   "ky": ("Гамаштар", "бут кийимге кар кирбеши үчүн"),
                   "en": ("Gaiters", "keep snow out of your boots")},
-    "warm":      {"ru": ("Тёплые слои, шапка, перчатки", "до {t:.0f}°C на высоте"),
-                  "ky": ("Жылуу кийим, баш кийим, мээлей", "бийиктикте {t:.0f}°C чейин"),
-                  "en": ("Warm layers, hat, gloves", "down to {t:.0f}°C at altitude")},
+    "warm":      {"ru": ("Тёплая одежда слоями + ветро- и влагозащита", "до {t:.0f}°C на высоте"),
+                  "ky": ("Катмарлуу жылуу кийим + шамалдан жана нымдан коргоо", "бийиктикте {t:.0f}°C чейин"),
+                  "en": ("Warm layers + wind and rain protection", "down to {t:.0f}°C at altitude")},
+    "warm_any":  {"ru": ("Тёплая одежда слоями + ветро- и влагозащита", "на высоте холодно и дует"),
+                  "ky": ("Катмарлуу жылуу кийим + шамалдан жана нымдан коргоо", "бийиктикте суук жана шамал болот"),
+                  "en": ("Warm layers + wind and rain protection", "it is cold and windy at altitude")},
+    "warm_wind": {"ru": ("Тёплая одежда слоями + ветро- и влагозащита", "порывы ветра до {g:.0f} км/ч"),
+                  "ky": ("Катмарлуу жылуу кийим + шамалдан жана нымдан коргоо", "шамал {g:.0f} км/саатка чейин"),
+                  "en": ("Warm layers + wind and rain protection", "gusts up to {g:.0f} km/h")},
     "thermos":   {"ru": ("Термос с горячим чаем", "согреться на привале"),
                   "ky": ("Ысык чай куюлган термос", "эс алганда жылынуу үчүн"),
                   "en": ("Thermos with hot tea", "to warm up at stops")},
@@ -134,6 +149,9 @@ GEAR = {
     "headlamp":  {"ru": ("Налобный фонарик", "темнеет около {dark}"),
                   "ky": ("Башка тагуучу фонарь", "караңгы {dark} чамасында"),
                   "en": ("Headlamp", "dark at about {dark}")},
+    "poles_snow": {"ru": ("Треккинговые палки", "держат равновесие на снегу и льду"),
+                  "ky": ("Треккинг таяктары", "карда жана музда тең салмакты кармайт"),
+                  "en": ("Trekking poles", "keep your balance on snow and ice")},
     "poles":     {"ru": ("Треккинговые палки", "легче спускаться, меньше нагрузка на колени"),
                   "ky": ("Треккинг таяктары", "түшүү жеңил, тизеге басым аз"),
                   "en": ("Trekking poles", "easier descent, less strain on knees")},
@@ -239,7 +257,8 @@ def route_name(route: dict, lang: str) -> str:
     return route.get(f"name_{lang}", route["name"]) if lang != "ru" else route["name"]
 
 
-GEAR_GROUP = {"warm": "clothing", "windproof": "clothing", "gaiters": "clothing",
+GEAR_GROUP = {"warm": "clothing", "warm_any": "clothing", "warm_wind": "clothing", "windproof": "clothing",
+              "gaiters": "clothing", "boots": "clothing", "boots_snow": "clothing",
               "water": "food", "food": "food", "thermos": "food"}       # the rest: "safety"
 
 
@@ -418,18 +437,24 @@ def get_checklist(req: RiskRequest):
     winter = req.date.month in (11, 12, 1, 2, 3, 4)
     hours = route["up_h"] + route["down_h"]
 
-    items = [gear("water", lang, True), gear("firstaid", lang, True), gear("phone", lang, True),
-             gear("map", lang, True), gear("sos", lang, True), gear("food", lang, False, h=hours)]
-    if winter or snow > 0 or tmin < 0:
-        items += [gear("crampons", lang, True), gear("gaiters", lang, False)]
-    if tmin < 0:
-        items += [gear("warm", lang, True, t=tmin), gear("thermos", lang, False)]
+    snowy = winter or snow > 0 or tmin < 0
     if gust >= STRONG_GUST_KMH:
-        items.append(gear("windproof", lang, True, g=gust))
+        warm = gear("warm_wind", lang, True, g=gust)
+    elif weather and tmin < 0:
+        warm = gear("warm", lang, True, t=tmin)
+    else:
+        warm = gear("warm_any", lang, snowy)
+    items = [gear("water", lang, True), gear("boots_snow" if snowy else "boots", lang, True), warm,
+             gear("firstaid", lang, True), gear("phone", lang, True), gear("map", lang, True),
+             gear("sos", lang, True), gear("food", lang, False, h=hours), gear("sun", lang, snowy)]
+    if snowy:
+        items += [gear("crampons", lang, True), gear("gaiters", lang, False), gear("poles_snow", lang, True)]
+    else:
+        items.append(gear("poles", lang, False))
     if t["back_after_dark"] or hours >= 5:
         items.append(gear("headlamp", lang, True, dark=t["dark_at"]))
     if req.experience == "beginner":
-        items += [gear("poles", lang, False), gear("notalone", lang, True)]
+        items.append(gear("notalone", lang, True))
     return {"route": route_name(route, lang), "items": items}
 
 
