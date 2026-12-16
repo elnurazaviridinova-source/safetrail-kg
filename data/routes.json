@@ -7,12 +7,12 @@
       42.5637,
       74.4835
     ],
-    "note": "Coordinates and times approximate — verify with OSM track / guides",
+    "note": "Approximate: distance one way; heights from guides (alplager 2100 m, Ak-Sai waterfall ~2800 m, Ratsek hut ~3400 m, Issyk-Ata 1775 m -> waterfall ~2100 m)",
     "point": "ala_archa",
     "up_h": 2.5,
-    "down_h": 2.0,
+    "down_h": 1.75,
     "distance_km": 6,
-    "gain_m": 800,
+    "gain_m": 700,
     "name_ky": "Ала-Арча → Ак-Сай шаркыратмасы",
     "name_en": "Ala-Archa → Ak-Sai waterfall",
     "difficulty": "moderate"
@@ -25,7 +25,7 @@
       42.5637,
       74.4835
     ],
-    "note": "Coordinates and times approximate — verify with OSM track / guides",
+    "note": "Approximate: distance one way; heights from guides (alplager 2100 m, Ak-Sai waterfall ~2800 m, Ratsek hut ~3400 m, Issyk-Ata 1775 m -> waterfall ~2100 m)",
     "point": "ala_archa",
     "up_h": 4.0,
     "down_h": 2.5,
@@ -37,38 +37,38 @@
   },
   {
     "id": "alamedin",
-    "name": "Аламединское ущелье",
+    "name": "Аламединское ущелье → водопад",
     "gorge": "Alamedin",
     "start": [
       42.613,
       74.655
     ],
-    "note": "Coordinates and times approximate — verify with OSM track / guides",
+    "note": "Approximate: distance one way; heights from guides (alplager 2100 m, Ak-Sai waterfall ~2800 m, Ratsek hut ~3400 m, Issyk-Ata 1775 m -> waterfall ~2100 m)",
     "point": "alamedin",
-    "up_h": 2.5,
-    "down_h": 2.0,
-    "distance_km": 7,
-    "gain_m": 600,
-    "name_ky": "Аламүдүн капчыгайы",
-    "name_en": "Alamedin gorge",
+    "up_h": 1.75,
+    "down_h": 1.25,
+    "distance_km": 5.5,
+    "gain_m": 350,
+    "name_ky": "Аламүдүн капчыгайы → шаркыратма",
+    "name_en": "Alamedin gorge → waterfall",
     "difficulty": "easy"
   },
   {
     "id": "issyk-ata",
-    "name": "Ущелье Иссык-Ата",
+    "name": "Ущелье Иссык-Ата → водопад",
     "gorge": "Issyk-Ata",
     "start": [
       42.596,
       75.0
     ],
-    "note": "Coordinates and times approximate — verify with OSM track / guides",
+    "note": "Approximate: distance one way; heights from guides (alplager 2100 m, Ak-Sai waterfall ~2800 m, Ratsek hut ~3400 m, Issyk-Ata 1775 m -> waterfall ~2100 m)",
     "point": "issyk_ata",
-    "up_h": 2.5,
-    "down_h": 2.0,
-    "distance_km": 6,
-    "gain_m": 600,
-    "name_ky": "Ысык-Ата капчыгайы",
-    "name_en": "Issyk-Ata gorge",
+    "up_h": 1.0,
+    "down_h": 0.75,
+    "distance_km": 2.5,
+    "gain_m": 330,
+    "name_ky": "Ысык-Ата капчыгайы → шаркыратма",
+    "name_en": "Issyk-Ata gorge → waterfall",
     "difficulty": "easy"
   }
 ]
