@@ -1,63 +1,109 @@
-# Design: Safe Trail KG
+# Safe Trail KG 🏔
 
-**Figma prototypes:**
-- [Safe Trail Platform](https://www.figma.com/make/0SH27ACHDfSMKq50EuoOqi/Safe-Trail-Platform?t=0Ce2NMDdkjoYNJ7d-1)
-- [Hiking Safety App](https://www.figma.com/make/WAgbx2SGEAeQjN2MDWdCgl/Hiking-Safety-App?t=0Ce2NMDdkjoYNJ7d-1)
+**Today's risk for a mountain route in Kyrgyzstan, a smart gear checklist, and a Telegram alert to your family if you don't come back on time.**
 
-The working app (https://safetrail-kg.onrender.com) is built from this design. It is a mobile-first web app that also runs inside Telegram as a Mini App.
+HACK BISHKEK 2026 · Track 2: Digital City & Community (tourism)
 
-## Design goals
+- 🌐 **Live demo:** https://safetrail-kg.onrender.com
+- 🤖 **Telegram bot:** [@SafeTrailKG_bot](https://t.me/SafeTrailKG_bot) (button «Safe Trail» opens the app inside Telegram)
+- 🌍 Languages: Русский · Кыргызча · English
 
-- **Calm, not scary.** The app talks about danger, so the look is quiet: mountain green, warm light background, one bright orange accent for actions.
-- **Risk at a glance.** The risk level is shown three ways at once: color, word (Low / Moderate / High) and a segmented bar, so it reads well in bright sun and for color-blind users.
-- **One action per screen.** Each screen has one main button: Check risk → What to take → Leave a plan.
-- **Help is always one tap away.** 112 rescue connection is visible on every screen.
-- **Three languages.** Russian, Kyrgyz, English: layouts leave room for longer Kyrgyz words.
+> **RU, кратко.** Safe Trail KG показывает риск маршрута в горах Кыргызстана на сегодня (ML-модель лавинной опасности + погода + время до темноты), собирает чек-лист снаряжения и отправляет близким тревогу в Telegram, если человек не вернулся вовремя.
 
-## Colors
+---
 
-| Role | HEX |
+## Problem
+
+**Who:** local hikers and tourists, especially beginners, going to the mountains near Bishkek (Ala-Archa, Alamedin, Issyk-Ata) and across Kyrgyzstan.
+**When:** the evening before or the morning of a hike, especially in winter and shoulder seasons.
+**Can't do what:** they cannot check how dangerous a specific route is *today* (fresh snow, avalanche danger, wind, frost, getting back before dark), and usually nobody knows exactly where they went.
+**What it costs:** people get lost or injured; rescue operations take days and involve dozens of rescuers.
+
+Evidence:
+- [`docs/evidence_news.md`](docs/evidence_news.md): 8 real incidents from Kyrgyz news with links.
+- [`docs/interviews.md`](docs/interviews.md): interviews with hikers and tourists (notes, quotes, numbers).
+
+## Solution: the user flow
+
+1. **Choose a route.** One of the ready routes, or your own: type a place (`Бишкек — Ала-Арча`), tap the map, or let the app find where the walking part starts (nearest trailhead / end of road).
+2. **Check today's risk.** 🟢 low · 🟡 medium · 🔴 high, with the reasons in plain words, the **latest start time** and the **turn-back time** so you are back before dark.
+3. **Gear checklist.** Built for today's conditions (snow → crampons and gaiters, frost → thermos, late return → headlamp), with a progress bar.
+4. **Leave a plan for family.** The hiker sends a link to a family member in Telegram. If the hiker doesn't press «I'm back» by the return time, the family gets an **alert with the route and the last known location**. In the mountains there is often no signal, so the alert is sent by our server, not by the hiker's phone.
+5. **Trail reviews.** Hikers report conditions (ice, deep snow, closed trail) for others.
+6. **SOS 112** button on every screen.
+
+## AI / ML core
+
+**Avalanche danger model** (`ml/`):
+
+- **Data:** 4 years of daily weather (Oct 2022 – Jun 2026) from Open-Meteo (ERA5 archive) for 4 mountain passes (Too-Ashuu, Ala-Bel, Dolon, Chon-Ashuu).
+- **Labels:** 37 avalanche-warning periods published by the Ministry of Emergency Situations (MChS) of Kyrgyzstan (`ml/mchs_warnings.csv`).
+- **Features:** snowfall over the past 72 h and the next 48 h, a 5-day snow window, snow depth change, wind gusts, warming (thaw) days.
+- **Validation:** leave-one-season-out cross-validation (each winter is tested on a model trained on the other winters), so the model is checked on seasons it has never seen.
+- **Model selection:** 6 candidates (logistic regression, gradient boosting with monotonic constraints) against a rule baseline «snow in a 5-day window». Best model: logistic regression on snow + timing features, ROC-AUC **0.648** vs **0.637** for the rule.
+- **Thresholds:** «medium» is tuned for recall (F2: better a false alarm than a missed avalanche), «high» for balance (F1).
+- **Explanations:** each prediction comes with its top reasons, computed by replacing one feature at a time with its typical value and measuring the change in risk.
+
+The ML score is combined with rules for things the model doesn't cover: strong wind gusts (≥ 60 km/h), severe cold (≤ −15 °C), altitude above 4000 m, sunset time (NOAA formula) and walking time (Naismith's rule), plus the person's experience and gear.
+
+> Honest note: the labels are regional MChS warnings, not observed avalanches on each trail, and the dataset is small. The model is a decision-support signal, not a guarantee.
+
+## Tech stack
+
+| Part | Technology |
 |---|---|
-| Primary (mountain green) | `#1C3A2C` |
-| Accent (actions, SOS) | `#F26B1D` |
-| Background | `#F5F4EF` |
-| Text | `#16271E` |
-| Secondary text | `#6B7570` |
-| Risk: low | `#4BA672` on `#E6F4EC` |
-| Risk: moderate | `#E2AC2A` on `#FDF6E3` |
-| Risk: high | `#D25A42` on `#FBE9E5` |
+| ML | Python, pandas, scikit-learn, Open-Meteo API |
+| Backend | FastAPI, SQLite, Telegram Bot API (long polling) |
+| Frontend | HTML/CSS/JS, Leaflet + OpenStreetMap, Telegram Mini App, PWA |
+| Geo | Open-Meteo geocoding & elevation, Nominatim, Overpass API, OSRM |
+| Deploy | Render.com |
 
-## Typography
+## Project structure
 
-**Inter**: headings 700–800, body 400–500. Large numbers (distance, elevation gain, time) in bold so they can be read quickly on a phone.
+```
+safetrail-kg/
+├── backend/     FastAPI API (risk, checklist, plans, reviews) + Telegram bot
+├── frontend/    Web app / Telegram Mini App (map, risk, checklist, plan)
+├── ml/          Weather download, dataset, training, prediction
+├── data/        Ready routes
+└── docs/        Problem evidence: news cases, interviews
+```
 
-## Figma mockups
+## Run locally
 
-These are design concepts: names, numbers and weather on them are example data. The live app shows real data.
+```bash
+cd backend
+pip install -r requirements.txt
+python -m uvicorn main:app --reload
+```
 
-| Home | Live conditions | Routes |
-|---|---|---|
-| ![Home](figma-01-home.jpg) | ![Live conditions](figma-02-live-conditions.jpg) | ![Routes](figma-03-routes.jpg) |
+Open http://127.0.0.1:8000 (app) or http://127.0.0.1:8000/docs (API).
 
-| Route card | Risk level | Risk details |
-|---|---|---|
-| ![Route card](figma-04-route-card.jpg) | ![Risk](figma-05-risk.jpg) | ![Risk details](figma-06-risk-details.jpg) |
+For the Telegram bot, create `backend/.env` from `backend/env.example` and set `TELEGRAM_TOKEN` (never commit it). Don't run the bot locally while the deployed one is running: one token can only be used by one bot instance.
 
-| Recommendations | Gear checklist | Return timer |
-|---|---|---|
-| ![Recommendations](figma-07-recommendations.jpg) | ![Checklist](figma-08-checklist.jpg) | ![Return timer](figma-09-return-timer.jpg) |
+Retrain the model: see [`ml/README.md`](ml/README.md).
 
-## From design to the MVP
+## Roadmap
 
-| In the design | In the working app |
+- Offline navigation on real trail tracks (GPS works without signal)
+- SMS alert when there is no internet but there is mobile signal
+- More regions and routes with verified start points; partnership with MChS and guides
+- Satellite tracker support for areas with no signal at all
+
+## Team
+
+| Role | GitHub |
 |---|---|
-| Segmented risk bar Low / Moderate / High | ✅ Risk screen, level from the ML model + rules |
-| Safety recommendations «for today» | ✅ Latest start time, turn-back time, reasons |
-| Smart gear checklist with progress | ✅ Checklist built for today's weather, with % packed |
-| Return timer + emergency contact | ✅ Return timer; family gets a **Telegram** alert (SMS is on the roadmap) |
-| Popular routes with difficulty filter | ✅ 4 ready routes + any custom route on the map |
-| Elevation profile, offline PDF report | 🔜 Roadmap |
+| Project manager (captain) | [@elnurazaviridinova-source](https://github.com/elnurazaviridinova-source) |
+| Backend | [@toromamatov-prog](https://github.com/toromamatov-prog) |
+| Frontend | [@nurickodev](https://github.com/nurickodev) |
+| Designer | [@jn1661](https://github.com/jn1661) |
+| Pitcher + ML | [@tolkunbekuulun2007-lang](https://github.com/tolkunbekuulun2007-lang) |
 
-## Designer
+## Data & attribution
 
-[@jn1661](https://github.com/jn1661)
+Weather data by [Open-Meteo.com](https://open-meteo.com/) (CC BY 4.0). Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
+
+## Disclaimer
+
+Safe Trail KG is a decision-support tool, not a guarantee of safety. Always check official MChS warnings and go to the mountains prepared. In an emergency call **112**.
