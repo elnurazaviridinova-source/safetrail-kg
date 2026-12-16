@@ -333,7 +333,7 @@ ru:{fullMap:"⛶ На весь экран",mapDone:"Готово",mapHint:"Вы�
  aval_low:"низкая",aval_medium:"средняя",aval_high:"высокая",
  recTitle:"Рекомендации на сегодня",recFor:"на сегодня",
  rec_turn:"Разворачивайтесь до {t}",rec_turn_sub:"Темнеет около {d}, на спуск нужно время",
- rec_start:"Выходите не позже {t}",rec_start_sub:"Чтобы вернуться засветло, примерно в {r}",
+ rec_start:"Выходите не позже {t}",rec_start_sub:"Если выйдете в {s}, вернётесь около {r}",rec_goal:"До цели доберётесь примерно к {t}",rec_goal_sub:"Светлого времени с запасом: темнеет около {d}",
  why:"Почему такой риск",
  reviews:"Условия на тропе",recentCond:"За последние 7 дней сообщали:",noReviews:"Пока нет отзывов. Были здесь недавно? Расскажите, какие условия.",
  addReview:"Оставить отзыв",rating:"Оценка маршрута",condLabel:"Что было на тропе",yourText:"Ваш отзыв (по желанию)",send:"Отправить",
@@ -369,7 +369,7 @@ ky:{fullMap:"⛶ Толук экран",mapDone:"Даяр",mapHint:"Картад
  aval_low:"төмөн",aval_medium:"орточо",aval_high:"жогору",
  recTitle:"Бүгүнкү сунуштар",recFor:"бүгүн",
  rec_turn:"{t} чейин артка кайтыңыз",rec_turn_sub:"Караңгы {d} чамасында кирет, түшүүгө убакыт керек",
- rec_start:"{t} кечиктирбей чыгыңыз",rec_start_sub:"Жарыкта, болжол менен {r} кайтуу үчүн",
+ rec_start:"{t} кечиктирбей чыгыңыз",rec_start_sub:"{s} чыксаңыз, болжол менен {r} кайтасыз",rec_goal:"Максатка болжол менен {t} жетесиз",rec_goal_sub:"Жарык убакыт жетиштүү: караңгы {d} чамасында кирет",
  why:"Эмне үчүн мындай тобокел",
  reviews:"Жолдогу шарттар",recentCond:"Акыркы 7 күндө кабарлашкан:",noReviews:"Азырынча пикир жок. Жакында бул жерде болдуңузбу? Шарттар тууралуу айтып бериңиз.",
  addReview:"Пикир калтыруу",rating:"Маршрутка баа",condLabel:"Жолдо эмне болду",yourText:"Пикириңиз (каалоо боюнча)",send:"Жөнөтүү",
@@ -405,7 +405,7 @@ en:{fullMap:"⛶ Full screen",mapDone:"Done",mapHint:"Pick a route on the map or
  aval_low:"low",aval_medium:"moderate",aval_high:"high",
  recTitle:"Safety recommendations",recFor:"for today",
  rec_turn:"Turn back by {t}",rec_turn_sub:"It gets dark around {d}; the descent takes time",
- rec_start:"Start no later than {t}",rec_start_sub:"To be back in daylight, around {r}",
+ rec_start:"Start no later than {t}",rec_start_sub:"If you start at {s}, you'll be back around {r}",rec_goal:"You'll reach the goal around {t}",rec_goal_sub:"Plenty of daylight: it gets dark around {d}",
  why:"Why this risk",
  reviews:"Trail conditions",recentCond:"Reported in the last 7 days:",noReviews:"No reports yet. Been here recently? Share the conditions.",
  addReview:"Add a report",rating:"Route rating",condLabel:"What was on the trail",yourText:"Your report (optional)",send:"Send",
@@ -864,8 +864,11 @@ function renderRisk(r){
   if (w.snow_next48 !== undefined) tiles.push(["❄️", "#EEF0F6", T("snow2"), `${w.snow_next48} ${T("mm")}`, ""]);
   const recs = [
     ...(r.warnings || []).map(x => ({warn:true, b:x})),
-    {b: T("rec_turn", {t: r.turn_back_time}), s: T("rec_turn_sub", {d: r.dark_at})},
-    ...(r.too_long ? [] : [{b: T("rec_start", {t: r.latest_start}), s: T("rec_start_sub", {r: r.expected_return})}]),
+    r.turn_back_reason === "goal"
+      ? {b: T("rec_goal", {t: r.turn_back_time}), s: T("rec_goal_sub", {d: r.dark_at})}
+      : {b: T("rec_turn", {t: r.turn_back_time}), s: T("rec_turn_sub", {d: r.dark_at})},
+    ...(r.too_long ? [] : [{b: T("rec_start", {t: r.latest_start}),
+      s: T("rec_start_sub", {s: r.start_time || $("#start").value, r: r.expected_return})}]),
   ];
   const dr = selected && selected.custom ? driveInfo() : null;
   if (dr && !r.too_long) recs.unshift({b: T("leaveBy", {p: CUSTOM.nameCar || "🚗", t: minusMin($("#start").value, dr.min)}),
