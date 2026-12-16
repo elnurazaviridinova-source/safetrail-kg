@@ -1,95 +1,63 @@
-# ML: модель лавинной опасности
+# Design: Safe Trail KG
 
-Модель по погоде предсказывает, будет ли в этот день в горах лавинная опасность, и объясняет почему.
+**Figma prototypes:**
+- [Safe Trail Platform](https://www.figma.com/make/0SH27ACHDfSMKq50EuoOqi/Safe-Trail-Platform?t=0Ce2NMDdkjoYNJ7d-1)
+- [Hiking Safety App](https://www.figma.com/make/WAgbx2SGEAeQjN2MDWdCgl/Hiking-Safety-App?t=0Ce2NMDdkjoYNJ7d-1)
 
-## Как запустить (на своём ноутбуке, нужен интернет)
+The working app (https://safetrail-kg.onrender.com) is built from this design. It is a mobile-first web app that also runs inside Telegram as a Mini App.
 
-```bash
-pip install -r backend/requirements.txt      # pandas, scikit-learn, requests, matplotlib, joblib
-# по желанию: pip install lightgbm  (скрипт сам возьмёт LightGBM, если он установлен)
+## Design goals
 
-cd ml
-python 01_download_weather.py   # ~1–2 мин: погода Open-Meteo с 2022 года по 8 точкам → data/weather_daily.csv
-python 02_build_dataset.py      # признаки + метки МЧС → data/dataset.csv
-python 03_train.py              # обучение, метрики, графики → model.pkl, metrics.json, report/
-python predict.py ala_archa     # прогноз на сегодня по Ала-Арче
-```
+- **Calm, not scary.** The app talks about danger, so the look is quiet: mountain green, warm light background, one bright orange accent for actions.
+- **Risk at a glance.** The risk level is shown three ways at once: color, word (Low / Moderate / High) and a segmented bar, so it reads well in bright sun and for color-blind users.
+- **One action per screen.** Each screen has one main button: Check risk → What to take → Leave a plan.
+- **Help is always one tap away.** 112 rescue connection is visible on every screen.
+- **Three languages.** Russian, Kyrgyz, English: layouts leave room for longer Kyrgyz words.
 
-⚠️ Модели в репозитории пока нет: её нужно обучить на реальных данных тремя командами выше. Пока `model.pkl` нет, backend отдаёт заглушку. Код проверен на синтетической погоде (`tools/make_synthetic_weather.py`), но эти цифры ничего не значат.
+## Colors
 
-## Файлы
-
-| Файл | Что делает |
+| Role | HEX |
 |---|---|
-| `mchs_warnings.csv` | **Метки**: 29 периодов предупреждений МЧС о лавинах (2023–2026) со ссылками на новости |
-| `config.py` | Точки (Ала-Арча, Аламедин, Иссык-Ата, Каракол), даты, разбиение train/test |
-| `weather_api.py` | Запросы к Open-Meteo: архив (для обучения) и прогноз (для «сегодня») |
-| `features.py` | Признаки. **Один и тот же код** для обучения и прогноза |
-| `01_download_weather.py` | Скачать историю погоды |
-| `02_build_dataset.py` | Собрать таблицу: признаки + метка 0/1 |
-| `03_train.py` | Обучить, сравнить с правилом, посчитать метрики, нарисовать графики, сохранить модель |
-| `predict.py` | Функции для backend: `predict_for_point()`, `personal_risk()` |
+| Primary (mountain green) | `#1C3A2C` |
+| Accent (actions, SOS) | `#F26B1D` |
+| Background | `#F5F4EF` |
+| Text | `#16271E` |
+| Secondary text | `#6B7570` |
+| Risk: low | `#4BA672` on `#E6F4EC` |
+| Risk: moderate | `#E2AC2A` on `#FDF6E3` |
+| Risk: high | `#D25A42` on `#FBE9E5` |
 
-## Как это работает (версия 2)
+## Typography
 
-**Данные:** дневная погода Open-Meteo (реанализ ERA5) с октября 2022 года по 8 точкам:
-- **4 перевала** из предупреждений МЧС (Тоо-Ашуу, Ала-Бель/Чычкан, Долон, Чон-Ашуу): на них модель **учится**, потому что предупреждения пишутся именно про эти места;
-- **4 ущелья** (Ала-Арча, Аламедин, Иссык-Ата, Каракол): для них приложение **делает прогноз**.
+**Inter**: headings 700–800, body 400–500. Large numbers (distance, elevation gain, time) in bold so they can be read quickly on a phone.
 
-**Метки:** день = 1, если он попадает в период предупреждения МЧС о лавинах. Сезон 2022/23 не используется: за него в новостях нашлось всего 2 предупреждения, данные слишком неполные.
+## Figma mockups
 
-**Главная идея признаков:** МЧС пишет «из-за прошедших **и ожидаемых** осадков», то есть предупреждение выходит вокруг снегопада, а не после. Поэтому признаки смотрят **на 3 дня назад и на 2 дня вперёд**. В приложении «вперёд» берётся из прогноза Open-Meteo.
+These are design concepts: names, numbers and weather on them are example data. The live app shows real data.
 
-**Признаки:** снег за 3 дня назад и 2 дня вперёд, свежий снег (см) в 5-дневном окне, все осадки, прирост снежного покрова, порывы ветра, потепление. Снег считаем сами по осадкам и температуре с поправкой на высоту: «snowfall» из Open-Meteo в горах занижен.
+| Home | Live conditions | Routes |
+|---|---|---|
+| ![Home](figma-01-home.jpg) | ![Live conditions](figma-02-live-conditions.jpg) | ![Routes](figma-03-routes.jpg) |
 
-**Выбор модели:** скрипт сравнивает логистическую регрессию и градиентный бустинг (с ограничением «больше снега — не меньше опасность») на трёх наборах признаков и **простое правило** «много снега в 5-дневном окне». Выигрывает лучший по ROC-AUC.
+| Route card | Risk level | Risk details |
+|---|---|---|
+| ![Route card](figma-04-route-card.jpg) | ![Risk](figma-05-risk.jpg) | ![Risk details](figma-06-risk-details.jpg) |
 
-**Проверка качества:** leave-one-season-out. Каждый сезон предсказывается моделью, которая этот сезон **не видела**. Метрики: ROC-AUC (по каждому сезону), PR-AUC, recall, event recall (доля периодов МЧС, когда была хотя бы одна тревога).
+| Recommendations | Gear checklist | Return timer |
+|---|---|---|
+| ![Recommendations](figma-07-recommendations.jpg) | ![Checklist](figma-08-checklist.jpg) | ![Return timer](figma-09-return-timer.jpg) |
 
-**Два порога:**
-- «medium»: подобран так, чтобы ловить больше опасных дней (F2, recall важнее);
-- «high»: баланс точности и полноты (F1).
+## From design to the MVP
 
-В приложении это индекс опасности 0–1: меньше 0.3 — низкий, 0.3–0.6 — средний, больше 0.6 — высокий.
+| In the design | In the working app |
+|---|---|
+| Segmented risk bar Low / Moderate / High | ✅ Risk screen, level from the ML model + rules |
+| Safety recommendations «for today» | ✅ Latest start time, turn-back time, reasons |
+| Smart gear checklist with progress | ✅ Checklist built for today's weather, with % packed |
+| Return timer + emergency contact | ✅ Return timer; family gets a **Telegram** alert (SMS is on the roadmap) |
+| Popular routes with difficulty filter | ✅ 4 ready routes + any custom route on the map |
+| Elevation profile, offline PDF report | 🔜 Roadmap |
 
-**Объяснения:** каждый признак заменяем на типичное (медианное) значение и смотрим, насколько падает вероятность. Самые большие падения и есть причины («ожидается снег: 18 мм осадков за 2 дня»).
+## Designer
 
-**Персональный риск** (`personal_risk`): к погодному индексу добавляются опыт, кошки, возвращение после заката и поход в одиночку. Это простые правила, не ML.
-
-## Графики для слайдов (папка `report/`)
-- `model_vs_rule.png`: модель против простого правила
-- `feature_importance.png`: что сильнее всего влияет на опасность
-- `season_timeline.png`: опасность по модели за последний сезон (модель его не видела) и периоды МЧС (красные полосы)
-
-## Как улучшить, если останется время
-1. **Добавить больше дат МЧС**, особенно за январь–февраль 2023 и 2025: там пробелы. Каждая найденная дата улучшает модель.
-2. Поставить LightGBM и сравнить.
-3. Проверить строки с `dates_note = year inferred`: год там определён по номеру статьи на 24.kg.
-
----
-
-# 🎤 Шпаргалка: вопросы жюри
-
-**Какие данные?**
-Погода Open-Meteo за 4 сезона по 4 перевалам и 4 ущельям и 29 периодов предупреждений МЧС о лавинах из новостей, каждый со ссылкой.
-
-**Какая модель и почему?**
-Сравнили логистическую регрессию и градиентный бустинг на разных наборах признаков и выбрали лучшую по проверке на невиденных сезонах. Данных мало (около 30 предупреждений), поэтому простая модель часто выигрывает у сложной: она меньше переобучается.
-
-**Как мерили качество?**
-Leave-one-season-out: каждый сезон предсказывали моделью, которая его не видела. Сравнивали с простым правилом про снег. Основные метрики: recall (сколько опасных дней поймали) и event recall (сколько предупреждений МЧС не пропустили).
-
-**Почему recall важнее precision?**
-Пропустить опасный день хуже, чем лишний раз предупредить: цена ошибки — жизнь.
-
-**Что влияет сильнее всего?**
-Смотрите `feature_importance.png`. Главное — снег в окне «3 дня назад + 2 дня вперёд».
-
-**Ограничения (говорить честно):**
-- Метки МЧС даются по стране и трассам, а не по конкретным тропам. Модель учится «общей» опасности.
-- Предупреждений немного, и в некоторых месяцах есть пробелы.
-- Погода берётся с сетки около 10–25 км, а не с конкретного склона.
-- Модель помогает принять решение, но не гарантирует безопасность.
-
-**Как улучшить в будущем?**
-Данные лавинных станций (например, «Долон»), сообщения пользователей о сходах лавин, крутизна и экспозиция склонов по рельефу SRTM, сотрудничество с МЧС и Кыргызгидрометом.
+[@jn1661](https://github.com/jn1661)
