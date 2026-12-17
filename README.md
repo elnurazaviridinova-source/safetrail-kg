@@ -116,7 +116,7 @@ Retrain the model: see [`ml/README.md`](ml/README.md).
 
 | Role | GitHub |
 |---|---|
-| Project manager (captain) | [@elnurazaviridinova-source](https://github.com/elnurazaviridinova-source) |
+| Project manager | [@elnurazaviridinova-source](https://github.com/elnurazaviridinova-source) |
 | Backend | [@toromamatov-prog](https://github.com/toromamatov-prog) |
 | Frontend | [@nurickodev](https://github.com/nurickodev) |
 | Designer | [@jn1661](https://github.com/jn1661) |
